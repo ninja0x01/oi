@@ -25,6 +25,7 @@ Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspect
 | Local Next.js preview at `http://localhost:3002/signup` | PASS; actual page loaded in the in-app browser. Final 1264×704 screenshot and earlier 753×660 desktop/tablet-sized viewport were visually inspected. The signup form labels, field order, panel proportions, and absence of horizontal overflow were reviewed; the page had vertical scrolling. This screen has no direct reference-board counterpart. |
 | Verification/resend state screenshot and live frontend-to-API submission | NOT RUN; browser viewport API cannot force the verification state or a 390px mobile capture without submitting the form, and the API with SMTP/database configuration was not running for this UI pass. Do not treat verification/resend UI or signup-to-email delivery as end-to-end verified. |
 | Signup UI commit and remote refs | PASS, exit 0; signup commit `27296de85b2201761ccbbc22fd71f1330ac28c99` and its tracker follow-up are verified on `main`, `phase-2/backend`, and `phase-2/frontend`. `phase-2/security` remains at `963c4b6305c4d08fd91e19153a117aacba4b93b5`; `phase-1/ui` remains at `eb5d438af4b051e17495f01af734ca8bc185dfd6`. |
+| Resend UI commit and current refs | PASS, exit 0; commit `2c13f0c5f1c0ef771aaf2c3c70505d419c22b7e3` is verified on `main`, `phase-2/backend`, and `phase-2/frontend`. `phase-2/security` remains at `963c4b6305c4d08fd91e19153a117aacba4b93b5`; `phase-1/ui` remains at `eb5d438af4b051e17495f01af734ca8bc185dfd6`. |
 
 ## Environment discovery
 
