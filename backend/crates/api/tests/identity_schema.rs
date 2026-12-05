@@ -140,6 +140,14 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         .expect("wrong code is processed"),
         "wrong code is rejected"
     );
+    let activation_count = |user_id: String| {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM account_activation_events WHERE user_id = $1::uuid",
+        )
+        .bind(user_id)
+        .fetch_one(&pool)
+    };
+    assert_eq!(activation_count(second_user_id.clone()).await.unwrap(), 0);
     assert!(
         verification::verify_email_challenge(
             &pool,
@@ -171,6 +179,17 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
             .await
             .expect("verified account state is queryable");
     assert_eq!(account_status, "active");
+    assert_eq!(activation_count(second_user_id.clone()).await.unwrap(), 1);
+    let activation_matches_verification: bool = sqlx::query_scalar(
+        "SELECT e.activated_at = u.email_verified_at
+         FROM account_activation_events e JOIN app_users u ON u.id = e.user_id
+         WHERE u.id = $1::uuid",
+    )
+    .bind(&second_user_id)
+    .fetch_one(&pool)
+    .await
+    .expect("activation event has the verification transaction timestamp");
+    assert!(activation_matches_verification);
 
     let replaced = verification::create_email_challenge(&pool, &second_user_id, &pepper)
         .await
@@ -737,6 +756,18 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         .await
         .expect("logout revokes the active session");
     assert_eq!(logged_out_sessions.status(), StatusCode::UNAUTHORIZED);
+
+    // Pin the existing verification counter in this disposable database so a
+    // wall-clock minute rollover cannot reset the counter during the exercise.
+    let counter = sqlx::query(
+        "UPDATE identity_rate_limits
+         SET window_started_at = now() + interval '1 hour'
+         WHERE scope = 'verify_email' AND request_count = 1",
+    )
+    .execute(&pool)
+    .await
+    .expect("verification rate counter exists");
+    assert_eq!(counter.rows_affected(), 1);
 
     for _ in 0..19 {
         let limited_request = Request::builder()

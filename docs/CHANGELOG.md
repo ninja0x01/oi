@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 2 account activation evidence
+
+- Added a transactional audit record for the first email-verified account activation. Records contain the account ID and timestamp. Cargo now rebuilds embedded migrations when the migration directory changes.
+
 ## Phase 2 web profile settings
 
 - Connected display name, biography, and visibility editing to the authenticated Rust profile endpoint. The browser keeps unsaved edits visible when a request fails.

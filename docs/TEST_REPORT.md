@@ -21,6 +21,13 @@ These are milestone checks. The complete Phase 2 acceptance run remains pending.
 | `node apps/web/tests/session-http.mjs` against Next.js, Rust, and disposable PostgreSQL 18 | Exit 0. Verified owner updates and readback. Missing credentials and a revoked session returned 401, cross-origin changes returned 403, and a 61-character name returned 400. Existing session assertions passed. |
 | Browser against the same disposable stack | Signed in, changed the display name, saw the save confirmation, reloaded to verify persistence, and signed out. Captured and inspected the profile editor at 1280×720 and 390×844. The disposable stack was stopped and its data removed. |
 
+## Phase 2 account activation audit milestone
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace --offline`, `cargo fmt --all -- --check`, and `cargo clippy --workspace --all-targets --offline -- -D warnings` | Exit 0. All 13 unit tests passed. |
+| `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` with disposable PostgreSQL 18 | Final run exit 0. Covered no event after rejection, one event after verified activation and replay, and the activation timestamp matching email verification. The initial run exited 1 at the existing rate-limit assertion after its time window could roll over. Pinned the window in the test fixture and reran the full integration suite. The disposable database was stopped and removed. |
+
 ## Phase 2 self-profile API verification (2026-12-05)
 
 | Command / exercise | Result |
