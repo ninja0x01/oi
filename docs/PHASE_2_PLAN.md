@@ -33,7 +33,7 @@ Reviewed 2026-12-06. One of the eight gates is verified at its stated scope. The
 |---|---|---|
 | Registration | Open | Validate real contact ownership end to end. Finish phone registration and validate identifier and password policy. |
 | OTP | Open | Verify live email and SMS delivery. The expiry, attempt limit, one-time use, and outbox have disposable-stack coverage. |
-| Sessions | Open | Integrate and test native secure credential storage, rotation, restart, and revocation on devices. Verify rate limits with the intended proxy topology. |
+| Sessions | Open | The draft Expo flow uses Rust login, refresh and revoke, with the refresh credential held in SecureStore. Verify storage, restart, and revocation on devices and verify rate limits with the intended proxy topology. |
 | Recovery | Open | Implement and test account recovery beyond password reset. Complete MFA, passkeys and their recovery behavior in the identity workstream. |
 | Profile authorization | Verified for current routes | PostgreSQL checks cover private defaults, owner-only updates, visibility, bidirectional blocks, and restricted block listings. Public-profile screens and remaining privacy settings are tracked under client integration. |
 | Onboarding | Open | Global launch and a product minimum of 16 are confirmed. Email signup asks for a 16+ self-declaration. Complete native onboarding, confirm launch policy by jurisdiction, and finish safeguards for 16- and 17-year-olds, interests, suggested accounts, profile setup and just-in-time permissions. |
