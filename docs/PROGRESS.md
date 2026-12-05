@@ -34,7 +34,7 @@ Updated 2026-12-05 (Asia/Calcutta).
 ## GitHub workflow
 | Item | State | Evidence / next action |
 |---|---|---|
-| Git history and remote branches | IN PROGRESS | Preserved the README-only remote `main`; all five configured branches exist on GitHub. Session commit `060d539` is pushed to `phase-2/backend`, `phase-2/security`, and fast-forwarded to `main`. UI and frontend remain at the project-import snapshot pending scoped work. |
+| Git history and remote branches | IN PROGRESS | Preserved the README-only remote `main`; all five configured branches exist on GitHub. Password-reset commit `f41c62f` is pushed to `phase-2/backend`, `phase-2/security`, and fast-forwarded to `main`. UI and frontend remain at the project-import snapshot pending scoped work. |
 
 ## Phase status
 Phase 1 is complete at its documented acceptance gates. Phase 2 is in progress; Phases 3–12 are NOT STARTED. No production authentication, security review, deployment, capacity claims, or production readiness are complete.
