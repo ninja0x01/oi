@@ -71,6 +71,28 @@ export default function SignupPage() {
     }
   }
 
+  async function resendVerification() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/oi/auth/verification/resend", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (response.status === 202) {
+        setNotice("If the account can receive a code, a new email will arrive shortly.");
+      } else {
+        setError("We couldn’t reach the verification service. Please try again shortly.");
+      }
+    } catch {
+      setError("We couldn’t reach the verification service. Please try again shortly.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="auth-page">
       <header className="auth-header">
@@ -120,6 +142,7 @@ export default function SignupPage() {
                 {error && <p className="auth-message error" role="alert">{error}</p>}
                 {notice && <p className="auth-message success" role="status">{notice}</p>}
                 <button className="create-button auth-submit" type="submit" disabled={busy}>{busy ? "Verifying…" : "Verify email"}<span aria-hidden="true">→</span></button>
+                <button className="auth-back" type="button" disabled={busy} onClick={resendVerification}>{busy ? "Please wait…" : "Resend code"}</button>
                 <button className="auth-back" type="button" onClick={() => { setStep("register"); setNotice(""); setError(""); }}>Use a different email</button>
               </form>
             )}
