@@ -1,4 +1,4 @@
-//! Owner-only profile reads and updates.
+//! Profile fields, signed-in visibility, and account blocks.
 
 use serde::Serialize;
 use sqlx::PgPool;
@@ -10,6 +10,66 @@ pub struct Profile {
     pub biography: String,
     pub visibility: String,
     pub updated_at_epoch: i64,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct PublicProfile {
+    pub username: String,
+    pub display_name: String,
+    pub biography: String,
+}
+
+pub async fn get_public_profile(
+    pool: &PgPool,
+    viewer: &str,
+    username: &str,
+) -> Result<Option<PublicProfile>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT p.username_normalized AS username, p.display_name, p.biography
+         FROM profiles p JOIN app_users u ON u.id = p.user_id
+         WHERE p.username_normalized = $1 AND p.visibility = 'public'
+           AND u.account_status = 'active' AND u.email_verified_at IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM profile_blocks b
+               WHERE (b.blocker_user_id = $2::uuid AND b.blocked_user_id = p.user_id)
+                  OR (b.blocker_user_id = p.user_id AND b.blocked_user_id = $2::uuid)
+           )",
+    )
+    .bind(username)
+    .bind(viewer)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn block_profile(pool: &PgPool, viewer: &str, username: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO profile_blocks (blocker_user_id, blocked_user_id)
+         SELECT $1::uuid, p.user_id FROM profiles p
+         WHERE p.username_normalized = $2 AND p.user_id <> $1::uuid
+         ON CONFLICT (blocker_user_id, blocked_user_id) DO NOTHING",
+    )
+    .bind(viewer)
+    .bind(username)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn unblock_profile(
+    pool: &PgPool,
+    viewer: &str,
+    username: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "DELETE FROM profile_blocks b USING profiles p
+         WHERE b.blocker_user_id = $1::uuid
+           AND b.blocked_user_id = p.user_id AND p.username_normalized = $2",
+    )
+    .bind(viewer)
+    .bind(username)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 pub fn validate_profile(display_name: &str, biography: &str, visibility: &str) -> bool {

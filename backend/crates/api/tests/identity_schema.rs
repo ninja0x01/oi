@@ -1012,6 +1012,51 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
     assert_eq!(profile_json["profile"]["username"], "api.person");
     assert_eq!(profile_json["profile"]["visibility"], "private");
 
+    let viewer_password = "a disposable viewer passphrase";
+    let viewer_id: String = sqlx::query_scalar(
+        "INSERT INTO app_users (email_normalized, password_hash, account_status, email_verified_at)
+         VALUES ('viewer@example.test', $1, 'active', now()) RETURNING id::text",
+    )
+    .bind(oi_api::identity::hash_password(viewer_password).unwrap())
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO profiles (user_id, username_normalized, visibility)
+         VALUES ($1::uuid, 'public.viewer', 'public')",
+    )
+    .bind(&viewer_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let viewer_access = oi_api::sessions::login(
+        &pool,
+        "viewer@example.test",
+        viewer_password.to_owned(),
+        None,
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .access_token;
+
+    let call_profile = |method: &str, path: &str, token: Option<&str>| {
+        let mut request = Request::builder().method(method).uri(path);
+        if let Some(token) = token {
+            request = request.header("authorization", format!("Bearer {token}"));
+        }
+        api.clone().oneshot(request.body(Body::empty()).unwrap())
+    };
+    let owner_public_path = "/api/v1/profiles/api.person";
+    let viewer_public_path = "/api/v1/profiles/public.viewer";
+    assert_eq!(
+        call_profile("GET", owner_public_path, Some(&viewer_access))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+
     let profile_update = api
         .clone()
         .oneshot(
@@ -1037,6 +1082,124 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
     let updated_json: serde_json::Value = serde_json::from_slice(&updated_body).unwrap();
     assert_eq!(updated_json["profile"]["display_name"], "API Person");
     assert_eq!(updated_json["profile"]["visibility"], "public");
+
+    assert_eq!(
+        call_profile("GET", owner_public_path, None)
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let public_profile = call_profile("GET", "/api/v1/profiles/API.Person", Some(&viewer_access))
+        .await
+        .unwrap();
+    assert_eq!(public_profile.status(), StatusCode::OK);
+    assert_eq!(public_profile.headers()["cache-control"], "no-store");
+    let public_json: serde_json::Value =
+        serde_json::from_slice(&to_bytes(public_profile.into_body(), 4096).await.unwrap()).unwrap();
+    assert_eq!(
+        public_json,
+        serde_json::json!({
+            "username": "api.person",
+            "display_name": "API Person",
+            "biography": "A small profile bio"
+        })
+    );
+
+    let block_viewer = "/api/v1/me/blocks/public.viewer";
+    let block_owner = "/api/v1/me/blocks/api.person";
+    assert_eq!(
+        call_profile("PUT", block_viewer, None)
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    for _ in 0..2 {
+        assert_eq!(
+            call_profile("PUT", block_viewer, Some(profile_access))
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::NO_CONTENT
+        );
+    }
+    assert_eq!(
+        call_profile("GET", viewer_public_path, Some(profile_access))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        call_profile("GET", owner_public_path, Some(&viewer_access))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        call_profile("DELETE", block_owner, Some(&viewer_access))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        call_profile("GET", owner_public_path, Some(&viewer_access))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        call_profile("DELETE", block_viewer, Some(profile_access))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        call_profile("GET", owner_public_path, Some(&viewer_access))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        call_profile(
+            "PUT",
+            "/api/v1/me/blocks/missing.profile",
+            Some(profile_access)
+        )
+        .await
+        .unwrap()
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        call_profile(
+            "GET",
+            "/api/v1/profiles/missing.profile",
+            Some(&viewer_access)
+        )
+        .await
+        .unwrap()
+        .status(),
+        StatusCode::NOT_FOUND
+    );
+    sqlx::query("UPDATE app_users SET account_status = 'suspended' WHERE id = $1::uuid")
+        .bind(&viewer_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        call_profile("GET", viewer_public_path, Some(profile_access))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
 
     let invalid_profile = api
         .clone()

@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 2 profile privacy
+
+- Added signed-in lookup for active public profiles. The API limits the response to display fields.
+- Added account-scoped block and unblock endpoints. Profile lookup respects blocks in both directions.
+
 ## Phase 2 web password reset
 
 - Added **Forgot password?** to sign-in and connected the email request and code entry screens to the Rust password reset endpoints.

@@ -1,5 +1,12 @@
 # Test and command evidence
 
+## Phase 2 profile visibility and blocks
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace --offline`, `cargo clippy --workspace --all-targets --offline -- -D warnings`, `cargo fmt --all -- --check`, and `git diff --check` | Exit 0. Thirteen workspace unit tests passed. |
+| `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` against disposable PostgreSQL 18 | Exit 0. The full identity integration covered private defaults, authenticated public lookup, limited display fields, no-cache responses, anonymous denial, private/missing/suspended accounts returning 404, bidirectional block visibility, idempotent blocking, and caller-only unblock. The temporary database was stopped and removed. |
+
 ## Phase 2 web password recovery
 
 | Check | Result |

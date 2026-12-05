@@ -19,7 +19,7 @@ use axum::{
     },
     middleware::{self, Next},
     response::Response,
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -97,6 +97,11 @@ fn application_with_state(state: AppState) -> Router {
         .route(
             "/api/v1/me/profile",
             get(get_own_profile).put(update_own_profile),
+        )
+        .route("/api/v1/profiles/{username}", get(get_public_profile))
+        .route(
+            "/api/v1/me/blocks/{username}",
+            put(block_profile).delete(unblock_profile),
         )
         .route(
             "/api/v1/auth/sessions/{session_id}",
@@ -430,11 +435,7 @@ async fn get_own_profile(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<ProfileResponse>, StatusCode> {
-    let token = bearer_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
-    let user_id = sessions::authenticated_user_id(&state.pool, token)
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let user_id = profile_actor(&state, &headers).await?;
     profile::get_own_profile(&state.pool, &user_id)
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
@@ -447,11 +448,7 @@ async fn update_own_profile(
     headers: HeaderMap,
     Json(request): Json<UpdateProfileRequest>,
 ) -> Result<Json<ProfileResponse>, StatusCode> {
-    let token = bearer_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
-    let user_id = sessions::authenticated_user_id(&state.pool, token)
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-        .ok_or(StatusCode::UNAUTHORIZED)?;
+    let user_id = profile_actor(&state, &headers).await?;
     if !profile::validate_profile(
         &request.display_name,
         &request.biography,
@@ -470,6 +467,54 @@ async fn update_own_profile(
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
     .map(|profile| Json(ProfileResponse { profile }))
     .ok_or(StatusCode::NOT_FOUND)
+}
+
+async fn profile_actor(state: &AppState, headers: &HeaderMap) -> Result<String, StatusCode> {
+    let token = bearer_token(headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    sessions::authenticated_user_id(&state.pool, token)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .ok_or(StatusCode::UNAUTHORIZED)
+}
+
+async fn get_public_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(username): Path<String>,
+) -> Result<Json<profile::PublicProfile>, StatusCode> {
+    let viewer = profile_actor(&state, &headers).await?;
+    let username = identity::normalize_username(&username).map_err(|_| StatusCode::NOT_FOUND)?;
+    profile::get_public_profile(&state.pool, &viewer, &username)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
+}
+
+async fn block_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(username): Path<String>,
+) -> Result<StatusCode, StatusCode> {
+    let viewer = profile_actor(&state, &headers).await?;
+    let username = identity::normalize_username(&username).map_err(|_| StatusCode::BAD_REQUEST)?;
+    profile::block_profile(&state.pool, &viewer, &username)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn unblock_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(username): Path<String>,
+) -> Result<StatusCode, StatusCode> {
+    let viewer = profile_actor(&state, &headers).await?;
+    let username = identity::normalize_username(&username).map_err(|_| StatusCode::BAD_REQUEST)?;
+    profile::unblock_profile(&state.pool, &viewer, &username)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 fn bearer_token(headers: &HeaderMap) -> Option<&str> {

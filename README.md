@@ -13,7 +13,7 @@ OI is a TypeScript and Rust social platform project. `MASTER_PROMPT.md` is the p
 
 ## Current state
 
-Phase 1 scaffolding and collection UI are documented in `docs/PROGRESS.md`. Phase 2 is in progress. The Rust API handles registration, verification, sign-in, password reset, session lifecycle, and owner profile reads and updates. New profiles default to private. The web app connects signup, verification, sign-in, session renewal, sign-out, and an account summary to the API. Account recovery, MFA, public profile access rules, live SMTP delivery validation, and mobile onboarding remain open.
+Phase 1 scaffolding and collection UI are documented in `docs/PROGRESS.md`. Phase 2 is in progress. The Rust API handles registration, verification, sign-in, password reset, session lifecycle, and owner profile reads and updates. New profiles default to private. The web app connects signup, verification, sign-in, session renewal, sign-out, and an account summary to the API. Signed-in users can look up public profiles, and the Rust API enforces blocks in both directions on lookup. Recovery beyond password reset, MFA, client privacy controls, live SMTP validation, and mobile onboarding remain open.
 
 ## Development commands
 
