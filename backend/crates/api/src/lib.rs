@@ -2,6 +2,8 @@ pub mod database;
 pub mod email_delivery;
 pub mod email_outbox;
 pub mod identity;
+mod post_routes;
+mod posts;
 pub mod profile;
 pub mod rate_limit;
 pub mod registration;
@@ -122,8 +124,9 @@ fn identity_router() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(verify_email))
         .routes(routes!(resend_verification))
         .merge(relationship_routes::router())
+        .merge(post_routes::router())
         .split_for_parts();
-    contract.info.title = "OI Identity and Profiles API".into();
+    contract.info.title = "OI API".into();
     contract.info.description = Some(
         "The Rust API uses opaque bearer access tokens. JSON requests have a 16 KiB body limit. Responses use Cache-Control: no-store."
             .into(),
@@ -961,13 +964,13 @@ mod tests {
         );
         assert!(contract["openapi"].as_str().unwrap().starts_with("3.1."));
         let paths = contract["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 18);
+        assert_eq!(paths.len(), 21);
         assert_eq!(
             paths
                 .values()
                 .map(|path| path.as_object().unwrap().len())
                 .sum::<usize>(),
-            22
+            28
         );
         assert_eq!(
             contract["components"]["securitySchemes"]["access_token"]["scheme"],
@@ -980,6 +983,14 @@ mod tests {
         assert_eq!(
             paths["/api/v1/me/follow-requests/{username}"]["put"]["security"],
             json!([{ "access_token": [] }])
+        );
+        assert_eq!(
+            paths["/api/v1/posts"]["post"]["security"],
+            json!([{ "access_token": [] }])
+        );
+        assert_eq!(
+            contract["components"]["schemas"]["CreatePostRequest"]["properties"]["body"]["maxLength"],
+            super::posts::MAX_POST_BODY_CHARS
         );
         assert_eq!(
             contract["components"]["schemas"]["FollowRequestPage"]["properties"]["usernames"]["maxItems"],

@@ -3,7 +3,7 @@
 Updated 2026-12-06 (Asia/Calcutta).
 
 ## Current phase
-**Phase 3 — in progress.** The follow and request API passed PostgreSQL authorization, pagination, and concurrency checks. Feed and post APIs, mutes, and client integration remain open.
+**Phase 3 — in progress.** Follow and request APIs are verified. The text-post API covers creation, reads, editing, archive, restore, and deletion. Feeds, post interactions, mutes, and client integration remain open.
 
 **Phase 2 — in progress.** Phase 1 acceptance gates were satisfied on 2026-12-05. Phase 2 now includes identity and session services, web password reset, profile editing, signed-in web public-profile lookup, and web block settings. Recovery beyond password reset, MFA, profile media, mobile onboarding and privacy controls, age policy, and live provider verification remain open. Native-device verification is deferred at the project owner’s request.
 

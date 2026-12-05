@@ -2,6 +2,7 @@ use axum::{
     Router,
     body::{Body, to_bytes},
     http::{Request, StatusCode, header},
+    response::Response,
 };
 use oi_api::{application, database, identity, sessions};
 use serde_json::{Value, json};
@@ -41,18 +42,38 @@ async fn request(
     token: Option<&str>,
     status: StatusCode,
 ) -> Vec<u8> {
+    let response = send(api, method, path, token, None).await;
+    assert_eq!(response.status(), status, "{method} {path}");
+    to_bytes(response.into_body(), 16 * 1024)
+        .await
+        .unwrap()
+        .to_vec()
+}
+
+async fn send(
+    api: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    payload: Option<Value>,
+) -> Response {
     let mut builder = Request::builder().method(method).uri(path);
     if let Some(token) = token {
         builder = builder.header(header::AUTHORIZATION, format!("Bearer {token}"));
     }
+    let body = if let Some(payload) = payload {
+        builder = builder.header(header::CONTENT_TYPE, "application/json");
+        Body::from(payload.to_string())
+    } else {
+        Body::empty()
+    };
     let response = api
         .clone()
-        .oneshot(builder.body(Body::empty()).unwrap())
+        .oneshot(builder.body(body).unwrap())
         .await
         .unwrap();
-    assert_eq!(response.status(), status, "{method} {path}");
     assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
-    to_bytes(response.into_body(), 4096).await.unwrap().to_vec()
+    response
 }
 
 async fn follows(pool: &PgPool, follower: &str, target: &str) -> Option<bool> {
@@ -67,6 +88,193 @@ async fn follows(pool: &PgPool, follower: &str, target: &str) -> Option<bool> {
     .fetch_optional(pool)
     .await
     .unwrap()
+}
+
+async fn post_payload(response: Response) -> Value {
+    let body = to_bytes(response.into_body(), 16 * 1024).await.unwrap();
+    serde_json::from_slice(&body).unwrap()
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated disposable PostgreSQL database; run explicitly with --ignored"]
+async fn text_post_reads_and_writes_respect_relationships_and_lifecycle() {
+    let database_url = std::env::var("DATABASE_URL").expect("use a disposable PostgreSQL database");
+    let pool = database::connect_and_migrate(&database_url).await.unwrap();
+    let api = application(pool.clone());
+    let hash = identity::hash_password(TEST_PASSWORD).unwrap();
+    let author = account(&pool, "post.author.qa", "private", &hash).await;
+    let reader = account(&pool, "post.reader.qa", "public", &hash).await;
+    let create = "/api/v1/posts";
+    let key = "11111111-1111-4111-8111-111111111111";
+    let draft = json!({"client_request_id": key, "body": "  Testing private posts.  "});
+    let ok = StatusCode::NO_CONTENT;
+    let missing = StatusCode::NOT_FOUND;
+
+    assert_eq!(
+        send(&api, "POST", create, None, Some(draft.clone()))
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    for bad in [
+        json!({"client_request_id": "not-a-uuid", "body": "text"}),
+        json!({"client_request_id": key, "body": " \n "}),
+        json!({"client_request_id": key, "body": "🌿".repeat(2001)}),
+        json!({"client_request_id": key, "body": "invalid\u{0}text"}),
+    ] {
+        assert_eq!(
+            send(&api, "POST", create, Some(&author), Some(bad))
+                .await
+                .status(),
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    let (first, retry) = tokio::join!(
+        send(&api, "POST", create, Some(&author), Some(draft.clone())),
+        send(&api, "POST", create, Some(&author), Some(draft.clone()))
+    );
+    let mut statuses = [first.status(), retry.status()];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::OK, StatusCode::CREATED]);
+    let post = post_payload(first).await;
+    assert_eq!(post_payload(retry).await["id"], post["id"]);
+    assert_eq!(post["body"], "Testing private posts.");
+    assert_eq!(post["author_username"], "post.author.qa");
+    assert_eq!(post["archived"], false);
+    let own_copy = send(&api, "POST", create, Some(&reader), Some(draft.clone())).await;
+    assert_eq!(own_copy.status(), StatusCode::CREATED);
+    assert_ne!(post_payload(own_copy).await["id"], post["id"]);
+    let id = post["id"].as_str().unwrap();
+    let path = format!("/api/v1/posts/{id}");
+    let archive = format!("{path}/archive");
+
+    request(&api, "GET", &path, Some(&author), StatusCode::OK).await;
+    request(&api, "GET", &path, None, StatusCode::UNAUTHORIZED).await;
+    request(&api, "GET", &path, Some(&reader), missing).await;
+    assert_eq!(
+        send(
+            &api,
+            "PATCH",
+            &path,
+            Some(&reader),
+            Some(json!({"body": "Not mine"}))
+        )
+        .await
+        .status(),
+        missing
+    );
+    request(&api, "PUT", &archive, Some(&reader), missing).await;
+    request(&api, "DELETE", &path, Some(&reader), missing).await;
+
+    let follow = "/api/v1/me/follows/post.author.qa";
+    let decision = "/api/v1/me/follow-requests/post.reader.qa";
+    request(&api, "PUT", follow, Some(&reader), ok).await;
+    request(&api, "GET", &path, Some(&reader), missing).await;
+    request(&api, "PUT", decision, Some(&author), ok).await;
+    request(&api, "GET", &path, Some(&reader), StatusCode::OK).await;
+    request(
+        &api,
+        "DELETE",
+        "/api/v1/me/followers/post.reader.qa",
+        Some(&author),
+        ok,
+    )
+    .await;
+    request(&api, "GET", &path, Some(&reader), missing).await;
+
+    sqlx::query(
+        "UPDATE profiles SET visibility = 'public' WHERE username_normalized = 'post.author.qa'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    request(&api, "GET", &path, Some(&reader), StatusCode::OK).await;
+    let block_author = "/api/v1/me/blocks/post.author.qa";
+    request(&api, "PUT", block_author, Some(&reader), ok).await;
+    request(&api, "GET", &path, Some(&reader), missing).await;
+    request(&api, "DELETE", block_author, Some(&reader), ok).await;
+    let block_reader = "/api/v1/me/blocks/post.reader.qa";
+    request(&api, "PUT", block_reader, Some(&author), ok).await;
+    request(&api, "GET", &path, Some(&reader), missing).await;
+    request(&api, "DELETE", block_reader, Some(&author), ok).await;
+    request(&api, "GET", &path, Some(&reader), StatusCode::OK).await;
+
+    let revised = "🌿".repeat(2000);
+    assert_eq!(
+        send(
+            &api,
+            "PATCH",
+            &path,
+            Some(&author),
+            Some(json!({"body": revised}))
+        )
+        .await
+        .status(),
+        ok
+    );
+    let replay = send(&api, "POST", create, Some(&author), Some(draft.clone())).await;
+    assert_eq!(replay.status(), StatusCode::OK);
+    assert_eq!(post_payload(replay).await["body"], revised);
+
+    request(&api, "PUT", &archive, Some(&author), ok).await;
+    request(&api, "PUT", &archive, Some(&author), ok).await;
+    request(&api, "GET", &path, Some(&reader), missing).await;
+    assert_eq!(
+        post_payload(send(&api, "GET", &path, Some(&author), None).await).await["archived"],
+        true
+    );
+    assert_eq!(
+        send(
+            &api,
+            "PATCH",
+            &path,
+            Some(&author),
+            Some(json!({"body":"Archived edit"}))
+        )
+        .await
+        .status(),
+        missing
+    );
+    request(&api, "DELETE", &archive, Some(&author), ok).await;
+    request(&api, "GET", &path, Some(&reader), StatusCode::OK).await;
+
+    request(&api, "DELETE", &path, Some(&author), ok).await;
+    request(&api, "DELETE", &path, Some(&author), ok).await;
+    request(&api, "GET", &path, Some(&author), missing).await;
+    assert_eq!(
+        send(&api, "POST", create, Some(&author), Some(draft))
+            .await
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let body: String = sqlx::query_scalar("SELECT body FROM posts WHERE id = $1::uuid")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(body.is_empty());
+
+    let no_profile = account(&pool, "post.orphan.qa", "private", &hash).await;
+    sqlx::query("DELETE FROM profiles WHERE username_normalized = 'post.orphan.qa'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let orphan_draft = json!({"client_request_id": key, "body": "Must roll back"});
+    assert_eq!(
+        send(&api, "POST", create, Some(&no_profile), Some(orphan_draft))
+            .await
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let orphan_posts: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM posts JOIN app_users ON app_users.id = posts.author_user_id
+         WHERE email_normalized = 'post.orphan.qa@example.test'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(orphan_posts, 0);
 }
 
 #[tokio::test]

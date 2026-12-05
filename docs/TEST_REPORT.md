@@ -1,5 +1,15 @@
 # Test and command evidence
 
+## Phase 3 text post API
+
+| Check | Result |
+|---|---|
+| Rust workspace tests, formatting, strict Clippy, and `git diff --check` | Exit 0. Fourteen unit tests passed, including the expanded 28-operation OpenAPI contract. |
+| `cargo test -p oi-api --test relationships --offline -- --ignored --nocapture` on disposable PostgreSQL 18 | Exit 0 on UTF-8. Both relationship and text-post tests passed. Covered concurrent deduplication, author-scoped keys, the Unicode length boundary, private follower approval and revocation, blocks both ways, owner-only edits, archive and restore, redaction on delete, and rollback when the author had no profile. A first run used the Windows WIN1252 default and could not store the Unicode fixture. |
+| `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` and live API smoke test | Exit 0. Existing identity behavior passed. The live API served the updated OpenAPI contract and denied a signed-out post read. The disposable services stopped cleanly. |
+| TypeScript generation, drift check, and API-client, web, and mobile typechecks | Exit 0. The slice changes the API and types, with no screen change to compare. |
+
+
 ## Phase 3 follow and request APIs
 
 | Check | Result |

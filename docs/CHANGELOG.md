@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 3 text post API
+
+- Added signed-in text post creation and reads, owner edits, archival, restoration, and deletion. Direct reads respect approved followers and blocks.
+- Added author-scoped request IDs so retries reuse the existing post. Deletion clears the text and prevents the same request from recreating it.
+
 ## Phase 3 follow and request APIs
 
 - Added Rust endpoints for public follows, private follow requests, recipient approval and rejection, cancellation, unfollow, and follower removal.
