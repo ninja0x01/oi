@@ -480,6 +480,264 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
     let verify_text = String::from_utf8(verify_body.to_vec()).unwrap();
     assert!(!verify_text.contains(delivery_code));
 
+    let invalid_login = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": "unknown@example.com",
+                        "password": "a separate and sufficiently private passphrase"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("invalid login route responds");
+    assert_eq!(invalid_login.status(), StatusCode::UNAUTHORIZED);
+
+    let login_request = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/login")
+        .header("content-type", "application/json")
+        .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+        .body(Body::from(
+            serde_json::to_vec(&serde_json::json!({
+                "email": delivery_email,
+                "password": "a separate and sufficiently private passphrase",
+                "device_label": "integration test"
+            }))
+            .unwrap(),
+        ))
+        .unwrap();
+    let login_response = api
+        .clone()
+        .oneshot(login_request)
+        .await
+        .expect("login route responds");
+    assert_eq!(login_response.status(), StatusCode::OK);
+    assert_eq!(
+        login_response.headers().get("cache-control").unwrap(),
+        "no-store"
+    );
+    let login_body = to_bytes(login_response.into_body(), 4096)
+        .await
+        .expect("login response is bounded");
+    let login_json: serde_json::Value = serde_json::from_slice(&login_body).unwrap();
+    let first_access = login_json["session"]["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let first_refresh = login_json["session"]["refresh_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let first_session_id = login_json["session"]["session_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let sessions_response = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/auth/sessions")
+                .header("authorization", format!("Bearer {first_access}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("authenticated device-session list responds");
+    assert_eq!(sessions_response.status(), StatusCode::OK);
+    let sessions_body = to_bytes(sessions_response.into_body(), 4096).await.unwrap();
+    let sessions_json: serde_json::Value = serde_json::from_slice(&sessions_body).unwrap();
+    assert_eq!(sessions_json["sessions"].as_array().unwrap().len(), 1);
+    assert_eq!(sessions_json["sessions"][0]["session_id"], first_session_id);
+    assert_eq!(sessions_json["sessions"][0]["current"], true);
+
+    let refresh_response = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/refresh")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "refresh_token": first_refresh
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("refresh route responds");
+    assert_eq!(refresh_response.status(), StatusCode::OK);
+    let refresh_body = to_bytes(refresh_response.into_body(), 4096).await.unwrap();
+    let refresh_json: serde_json::Value = serde_json::from_slice(&refresh_body).unwrap();
+    let rotated_access = refresh_json["session"]["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let rotated_refresh = refresh_json["session"]["refresh_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert_ne!(rotated_refresh, first_refresh);
+
+    let replay_response = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/refresh")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "refresh_token": first_refresh
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("refresh replay route responds");
+    assert_eq!(replay_response.status(), StatusCode::UNAUTHORIZED);
+    let revoked_sessions = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/auth/sessions")
+                .header("authorization", format!("Bearer {rotated_access}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("reused token revokes its session family");
+    assert_eq!(revoked_sessions.status(), StatusCode::UNAUTHORIZED);
+
+    let login_again = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": delivery_email,
+                        "password": "a separate and sufficiently private passphrase"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("second login route responds");
+    assert_eq!(login_again.status(), StatusCode::OK);
+    let login_again_body = to_bytes(login_again.into_body(), 4096).await.unwrap();
+    let login_again_json: serde_json::Value = serde_json::from_slice(&login_again_body).unwrap();
+    let final_access = login_again_json["session"]["access_token"]
+        .as_str()
+        .unwrap();
+    let final_refresh = login_again_json["session"]["refresh_token"]
+        .as_str()
+        .unwrap();
+    let second_device = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": delivery_email,
+                        "password": "a separate and sufficiently private passphrase",
+                        "device_label": "second device"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("second device login responds");
+    assert_eq!(second_device.status(), StatusCode::OK);
+    let second_device_body = to_bytes(second_device.into_body(), 4096).await.unwrap();
+    let second_device_json: serde_json::Value =
+        serde_json::from_slice(&second_device_body).unwrap();
+    let second_device_session_id = second_device_json["session"]["session_id"]
+        .as_str()
+        .unwrap();
+    let revoke_device = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("DELETE")
+                .uri(format!("/api/v1/auth/sessions/{second_device_session_id}"))
+                .header("authorization", format!("Bearer {final_access}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("owner can revoke another device session");
+    assert_eq!(revoke_device.status(), StatusCode::NO_CONTENT);
+    let remaining_sessions = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/auth/sessions")
+                .header("authorization", format!("Bearer {final_access}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("revoked device disappears from active sessions");
+    let remaining_body = to_bytes(remaining_sessions.into_body(), 4096)
+        .await
+        .unwrap();
+    let remaining_json: serde_json::Value = serde_json::from_slice(&remaining_body).unwrap();
+    assert_eq!(remaining_json["sessions"].as_array().unwrap().len(), 1);
+    let logout_response = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/logout")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "refresh_token": final_refresh
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("logout route responds");
+    assert_eq!(logout_response.status(), StatusCode::NO_CONTENT);
+    let logged_out_sessions = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/auth/sessions")
+                .header("authorization", format!("Bearer {final_access}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("logout revokes the active session");
+    assert_eq!(logged_out_sessions.status(), StatusCode::UNAUTHORIZED);
+
     for _ in 0..19 {
         let limited_request = Request::builder()
             .method("POST")

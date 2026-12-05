@@ -3,7 +3,7 @@
 Updated 2026-12-05 (Asia/Calcutta).
 
 ## Current phase
-**Phase 2 — in progress.** Phase 1 acceptance gates were satisfied on 2026-12-05. Phase 2 now includes tested credential primitives and registration/email-verification API foundations; login, session, recovery, profile, and client flows remain incomplete.
+**Phase 2 — in progress.** Phase 1 acceptance gates were satisfied on 2026-12-05. Phase 2 now includes tested credential primitives, registration/email verification, IP-prefix rate limits, and login/session API foundations. Recovery, profile authorization, and client flows remain incomplete.
 
 ## Status legend
 - `DONE` = acceptance criteria verified with recorded evidence.
@@ -28,13 +28,13 @@ Updated 2026-12-05 (Asia/Calcutta).
 | Credential normalization and password policy | IN PROGRESS | Basic ASCII email/username normalization and password bounds pass tests. Product validation and broader international email handling remain open. |
 | Password hashing and OTP primitives | IN PROGRESS | Argon2id salted PHC hashes, CSPRNG six-digit OTP generation, challenge-bound HMAC digest, and constant-time comparison pass tests. Persistence service enforces 10-minute expiry, five attempts, one-time use, challenge replacement, and activates verified accounts transactionally. Email delivery uses required SMTP STARTTLS config; provider credentials are not configured here. |
 | PostgreSQL identity persistence and API contracts | IN PROGRESS | SQLx pool/startup migrations and identity tables exist. PostgreSQL integration covers migrations, uniqueness/private defaults, challenge lifecycle, account activation, readiness, encrypted queueing/fake-mail delivery, and verification rate-limit 429 behavior. Resend has a per-account 30-second cooldown and three-per-hour cap. |
-| Registration, login, recovery, sessions | IN PROGRESS | Registration and verification/resend routes enqueue delivery in the same database transaction; a worker delivers via configured STARTTLS SMTP, retries failures, and clears encrypted codes at terminal states. PostgreSQL integration with a fake mailer passes. Login, recovery, session lifecycle, real SMTP, and frontend onboarding remain. |
+| Registration, login, recovery, sessions | IN PROGRESS | Registration and verification/resend routes enqueue delivery transactionally. Login requires an active verified account; opaque access/refresh tokens are stored as SHA-256 digests, refresh rotation detects replay and revokes the session family, and authenticated routes list/revoke device sessions and log out. PostgreSQL integration covers unknown-login response, login, rotation, replay revocation, list/device revoke, and logout. Recovery, real SMTP, and frontend onboarding remain. |
 | Profile, privacy and onboarding flows | NOT STARTED | Define authorization and age-appropriate defaults; implement server contracts before web/mobile flows. |
 
 ## GitHub workflow
 | Item | State | Evidence / next action |
 |---|---|---|
-| Git history and remote branches | IN PROGRESS | Preserved the README-only remote `main`; branches `main`, `phase-2/backend`, `phase-2/security`, `phase-1/ui`, and `phase-2/frontend` exist on GitHub. Latest backend/security commit `50c25f8` is pushed to `phase-2/backend`, `phase-2/security`, and fast-forwarded `main`; UI and frontend remain at the project-import snapshot pending scoped work. |
+| Git history and remote branches | IN PROGRESS | Preserved the README-only remote `main`; branches `main`, `phase-2/backend`, `phase-2/security`, `phase-1/ui`, and `phase-2/frontend` exist on GitHub. Rate-limit commit `50c25f8` and tracker update `425bc39` are pushed to backend/security/main; verified login/session work is in progress on backend. |
 
 ## Phase status
 Phase 1 is complete at its documented acceptance gates. Phase 2 is in progress; Phases 3–12 are NOT STARTED. No production authentication, security review, deployment, capacity claims, or production readiness are complete.

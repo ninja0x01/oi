@@ -4,15 +4,21 @@ pub mod email_outbox;
 pub mod identity;
 pub mod rate_limit;
 pub mod registration;
+pub mod sessions;
 pub mod verification;
 
 use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, DefaultBodyLimit, State},
-    http::StatusCode,
-    routing::{get, post},
+    extract::{ConnectInfo, DefaultBodyLimit, Path, State},
+    http::{
+        HeaderMap, HeaderValue, Request, StatusCode,
+        header::{AUTHORIZATION, CACHE_CONTROL},
+    },
+    middleware::{self, Next},
+    response::Response,
+    routing::{delete, get, post},
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -78,13 +84,30 @@ fn application_with_state(state: AppState) -> Router {
         .route("/healthz", get(health))
         .route("/readyz", get(readiness))
         .route("/api/v1/auth/register", post(register))
+        .route("/api/v1/auth/login", post(login))
+        .route("/api/v1/auth/refresh", post(refresh_session))
+        .route("/api/v1/auth/logout", post(logout_session))
+        .route("/api/v1/auth/sessions", get(list_device_sessions))
+        .route(
+            "/api/v1/auth/sessions/{session_id}",
+            delete(revoke_device_session),
+        )
         .route("/api/v1/auth/verify-email", post(verify_email))
         .route(
             "/api/v1/auth/verification/resend",
             post(resend_verification),
         )
         .layer(DefaultBodyLimit::max(16 * 1024))
+        .layer(middleware::from_fn(no_store))
         .with_state(state)
+}
+
+async fn no_store(request: Request<axum::body::Body>, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    response
+        .headers_mut()
+        .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
 }
 
 #[derive(Deserialize)]
@@ -103,6 +126,29 @@ struct VerifyEmailRequest {
 #[derive(Deserialize)]
 struct ResendVerificationRequest {
     email: String,
+}
+
+#[derive(Deserialize)]
+struct LoginRequest {
+    email: String,
+    password: String,
+    device_label: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct TokenRequest {
+    refresh_token: String,
+}
+
+#[derive(Serialize)]
+struct SessionResponse {
+    message: &'static str,
+    session: Option<sessions::SessionCredentials>,
+}
+
+#[derive(Serialize)]
+struct DeviceSessionsResponse {
+    sessions: Vec<sessions::DeviceSession>,
 }
 
 #[derive(Serialize)]
@@ -160,6 +206,142 @@ async fn register(
             service_unavailable()
         }
     }
+}
+
+async fn login(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Json(request): Json<LoginRequest>,
+) -> (StatusCode, Json<SessionResponse>) {
+    let Some(rate_key) = state.rate_limit_key else {
+        return auth_failure(StatusCode::SERVICE_UNAVAILABLE);
+    };
+    match rate_limit::check(&state.pool, peer.ip(), "login", &rate_key, 10, 60).await {
+        Ok(true) => {}
+        Ok(false) => return auth_failure(StatusCode::TOO_MANY_REQUESTS),
+        Err(_) => {
+            tracing::warn!("login rate limit check failed");
+            return auth_failure(StatusCode::SERVICE_UNAVAILABLE);
+        }
+    }
+    match sessions::login(
+        &state.pool,
+        &request.email,
+        request.password,
+        request.device_label.as_deref(),
+    )
+    .await
+    {
+        Ok(Some(session)) => (
+            StatusCode::OK,
+            Json(SessionResponse {
+                message: "Signed in.",
+                session: Some(session),
+            }),
+        ),
+        Ok(None) => auth_failure(StatusCode::UNAUTHORIZED),
+        Err(_) => {
+            tracing::warn!("login service failed");
+            auth_failure(StatusCode::SERVICE_UNAVAILABLE)
+        }
+    }
+}
+
+async fn refresh_session(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Json(request): Json<TokenRequest>,
+) -> (StatusCode, Json<SessionResponse>) {
+    let Some(rate_key) = state.rate_limit_key else {
+        return auth_failure(StatusCode::SERVICE_UNAVAILABLE);
+    };
+    match rate_limit::check(&state.pool, peer.ip(), "refresh", &rate_key, 20, 60).await {
+        Ok(true) => {}
+        Ok(false) => return auth_failure(StatusCode::TOO_MANY_REQUESTS),
+        Err(_) => {
+            tracing::warn!("session refresh rate limit check failed");
+            return auth_failure(StatusCode::SERVICE_UNAVAILABLE);
+        }
+    }
+    match sessions::rotate_refresh_token(&state.pool, &request.refresh_token).await {
+        Ok(Some(session)) => (
+            StatusCode::OK,
+            Json(SessionResponse {
+                message: "Session refreshed.",
+                session: Some(session),
+            }),
+        ),
+        Ok(None) => auth_failure(StatusCode::UNAUTHORIZED),
+        Err(_) => {
+            tracing::warn!("session refresh failed");
+            auth_failure(StatusCode::SERVICE_UNAVAILABLE)
+        }
+    }
+}
+
+async fn logout_session(
+    State(state): State<AppState>,
+    Json(request): Json<TokenRequest>,
+) -> StatusCode {
+    match sessions::logout(&state.pool, &request.refresh_token).await {
+        Ok(()) => StatusCode::NO_CONTENT,
+        Err(_) => {
+            tracing::warn!("session logout failed");
+            StatusCode::SERVICE_UNAVAILABLE
+        }
+    }
+}
+
+async fn list_device_sessions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<DeviceSessionsResponse>, StatusCode> {
+    let token = bearer_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    match sessions::list_sessions(&state.pool, token).await {
+        Ok(Some(sessions)) => Ok(Json(DeviceSessionsResponse { sessions })),
+        Ok(None) => Err(StatusCode::UNAUTHORIZED),
+        Err(_) => {
+            tracing::warn!("session list query failed");
+            Err(StatusCode::SERVICE_UNAVAILABLE)
+        }
+    }
+}
+
+async fn revoke_device_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(session_id): Path<String>,
+) -> StatusCode {
+    let Some(token) = bearer_token(&headers) else {
+        return StatusCode::UNAUTHORIZED;
+    };
+    match sessions::revoke_session(&state.pool, token, &session_id).await {
+        Ok(true) => StatusCode::NO_CONTENT,
+        Ok(false) => StatusCode::NOT_FOUND,
+        Err(_) => {
+            tracing::warn!("session revocation failed");
+            StatusCode::SERVICE_UNAVAILABLE
+        }
+    }
+}
+
+fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(AUTHORIZATION)?
+        .to_str()
+        .ok()?
+        .strip_prefix("Bearer ")
+        .filter(|value| !value.is_empty())
+}
+
+fn auth_failure(status: StatusCode) -> (StatusCode, Json<SessionResponse>) {
+    (
+        status,
+        Json(SessionResponse {
+            message: "Authentication credentials are invalid.",
+            session: None,
+        }),
+    )
 }
 
 async fn verify_email(

@@ -33,6 +33,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         configured_rate_limit_key,
     ) {
         (Some(mailer), Some(pepper), Some(key), Some(rate_key)) => {
+            tokio::task::spawn_blocking(oi_api::sessions::warm_dummy_password_hash).await?;
             let mailer = Arc::new(mailer);
             tokio::spawn(oi_api::email_outbox::run(pool.clone(), mailer.clone(), key));
             application_with_identity(pool, Arc::from(pepper), Arc::from(key), Arc::from(rate_key))

@@ -49,6 +49,11 @@ Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspect
 | Phase 2 IP limiter `cargo test --workspace --offline` | PASS, exit 0; ten unit tests pass, including keyed/prefix address-digest tests. |
 | Phase 2 IP limiter `cargo clippy --workspace --all-targets --offline -- -D warnings` | PASS, exit 0 after correcting one lint. |
 | Phase 2 IP limiter `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` | PASS, exit 0 against a fresh disposable PostgreSQL 18 cluster; migration applied and the 21st verification request from the same peer prefix received HTTP 429. Existing identity and outbox integration assertions pass. Cluster stopped and removed. |
+| Phase 2 sessions `cargo fmt --all -- --check` | PASS, exit 0. |
+| Phase 2 sessions `cargo check --workspace --offline` | PASS, exit 0. |
+| Phase 2 sessions `cargo test --workspace --offline` | PASS, exit 0; twelve unit tests pass, including dummy Argon2 PHC validation and high-entropy token hashing. |
+| Phase 2 sessions `cargo clippy --workspace --all-targets --offline -- -D warnings` | PASS, exit 0. |
+| Phase 2 sessions `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` | PASS, exit 0 against disposable PostgreSQL 18; verified session migration, generic unknown login rejection using the warmed dummy Argon2 hash, valid login with `Cache-Control: no-store`, hashed opaque credentials, authenticated session listing, refresh rotation, replay-triggered session-family revocation, owner-scoped device revocation, logout, existing rate limits and transactional fake-mail delivery. Cluster stopped and removed. |
 | `rustup component add rustfmt clippy` | PASS, exit 0. |
 | `docker info --format '{{.ServerVersion}}'` | BLOCKED, exit 1: Docker CLI cannot connect to Docker Desktop Linux engine named pipe (daemon unavailable). |
 | `git diff --cached --check` | PASS, exit 0; staged whitespace checks clear. |
@@ -68,4 +73,4 @@ The current root route renders the collection welcome state. Browser checks at d
 
 ## Pending
 
-Phase 2: IP-level rate limits, SMTP delivery check, login/recovery/session lifecycle, profile/privacy authorization, onboarding web/mobile clients, and authorization/interaction tests. Infrastructure and project-wide follow-ups: Docker daemon/service health, online Expo dependency validation, security/static checks, direct comparison with individual reference screens, theme/accessibility checks, mobile native build, real local photography assets, and saved screenshot evidence.
+Phase 2: SMTP delivery check, password recovery/MFA, profile/privacy authorization, onboarding web/mobile clients and secure client credential storage, plus broader authorization/interaction tests. Infrastructure and project-wide follow-ups: Docker daemon/service health, online Expo dependency validation, security/static checks, direct comparison with individual reference screens, theme/accessibility checks, mobile native build, real local photography assets, and saved screenshot evidence.

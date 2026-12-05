@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-05 — Phase 2 login and session lifecycle
+- Added verified-account login with generic invalid-credential responses and network-prefix abuse limits.
+- Added 256-bit opaque access/refresh tokens with SHA-256 hashed storage, 15-minute access and 30-day refresh expiry, rotation, replay-triggered session-family revocation, logout, authenticated device-session listing, and owner-scoped device revocation. Token-bearing API responses set `Cache-Control: no-store`; a valid dummy Argon2 hash is warmed at startup for unknown-user login checks.
+- PostgreSQL integration covers login, rotation/replay, list/revoke, and logout. Twelve unit tests, workspace check, strict Clippy, and disposable PostgreSQL integration pass. Client credential storage and recovery remain open.
+
 ## 2026-12-05 — Phase 2 identity IP rate limits
 - Added PostgreSQL fixed-window counters for registration (5/10 min), verification (20/min), and resend (5/min), with HMAC-keyed IPv4 /24 and IPv6 /56 source prefixes and periodic stale-row cleanup.
 - Wired Axum socket peer information into identity routes; forwarded headers are ignored. Over-budget requests receive HTTP 429. Ten unit tests, strict Clippy, and disposable PostgreSQL integration including 429 behavior pass. Proxy-aware source resolution remains a deployment decision.
