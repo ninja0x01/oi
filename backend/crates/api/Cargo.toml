@@ -1,0 +1,22 @@
+[package]
+name = "oi-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+axum.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+argon2.workspace = true
+hmac.workspace = true
+rand.workspace = true
+password-hash.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+sqlx.workspace = true
+tower.workspace = true
+lettre.workspace = true

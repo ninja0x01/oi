@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+dist/
+target/
+.expo/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db

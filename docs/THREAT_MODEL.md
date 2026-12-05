@@ -1,0 +1,36 @@
+# OI security threat model
+
+## Scope and status
+Initial design-level threat model based on `MASTER_PROMPT.md`; no code audit or penetration test has been performed. Review at each phase and before release. Threat categories follow STRIDE as a prompting aid, not a certification.
+
+## Assets
+Account credentials, sessions/device keys, user profile and social graph, private message ciphertext and client-held plaintext, public/private media, collection ACLs, location grants and coordinates, moderation/admin controls, audit records, backups, signing/encryption keys, service availability and integrity.
+
+## Trust boundaries
+Client ↔ public API; API ↔ PostgreSQL/Redis/NATS; client ↔ signed object storage; workers ↔ media parsers/scanners; OpenSearch derived index; WebSocket event gateway; admin ↔ privileged services; KMS/HSM ↔ key consumers; service ↔ observability and backup systems.
+
+## Threats and controls
+| Threat | Main control | Evidence still required |
+|---|---|---|
+| Credential stuffing, takeover, enumeration | Argon2id, MFA/passkeys, generic auth errors, rate limits, secure reset tokens, session rotation/revocation | Auth abuse and recovery tests |
+| BOLA/IDOR, mass assignment | deny-by-default resource authorization, ownership checks, allowlisted DTOs, audit events | Per-domain authorization matrix and negative tests |
+| SQL injection | SQLx parameterized queries, input bounds, least-privilege DB role | Static review and integration tests |
+| XSS/CSRF/session theft | output encoding, CSP/security headers, HttpOnly/Secure/SameSite sessions, CSRF defense, origin validation | Browser security tests |
+| WebSocket abuse/replay/resource exhaustion | authentication, per-message authorization, schemas, quotas, bounded queues, idempotency, heartbeat/limits | Fuzz, concurrency and load tests |
+| Malicious uploads / parser exploits | signed scoped uploads, size/type verification, quarantine, scanning/transcoding isolation, safe variants | Malformed-file corpus and sandbox review |
+| Private message exposure | audited E2EE protocol, device identity/verification, client-side keys, encrypted attachment design, no plaintext server logs | Independent cryptographic review; no E2EE claim before this |
+| Location stalking or retention abuse | off by default; explicit recipient + expiry; approximate mode; pause/revoke; minimize retention; minor safeguards; no background tracking absent grant | Permission/revocation and retention tests |
+| Admin abuse or account compromise | separate surface, least privilege, strong MFA, audited actions, alerting; no E2EE plaintext access | Admin authorization and audit review |
+| Key compromise / backup exposure | KMS/HSM, envelope encryption, rotation/versioning, environment separation, encrypted backups | Recovery/rotation drills and access review |
+| SSRF, dependency/supply-chain compromise | egress controls, allowlists, pinned dependencies/lockfiles, scanning, SBOM, signed build provenance | CI scans and infrastructure review |
+| DDoS, spam, scraping | quotas, rate limits, backpressure, resource caps, abuse detection, CDN/WAF as appropriate | Progressive abuse/load tests |
+| Privacy leakage through logs/search/cache | data minimization, redaction, access control, retention limits, derived-index ACL enforcement | Data-flow inspection and deletion tests |
+
+## Secure design requirements
+TLS 1.3 in transit; approved maintained cryptographic protocols and libraries; unique nonces and rotation; no secrets in source/config; secure token hashing; explicit authorization at every protected operation; bounded body sizes, timeouts and queues; consistent errors; audit admin access without logging sensitive payloads.
+
+## Residual risk and release gates
+Age-appropriate protections, jurisdictional obligations, abuse response, E2EE multi-device recovery, availability, and dependency threats need specialist/legal review. Require OWASP ASVS/MASVS/API review, secret/dependency/container scans, dynamic tests, threat-model refresh, independent security assessment, and remediation of release blockers. No security assurance is implied by this document.
+
+## Phase 2 implementation status
+The API crate contains tested identity primitives: Argon2id password hashing, basic ASCII email/username normalization, CSPRNG OTP creation, and HMAC-SHA-256 OTP digests compared in constant time. SQLx migrations enforce email/username uniqueness and private profile defaults. Registration, verification, and resend routes use generic identity responses; the verification service enforces expiry, bounded attempts, single-use consumption, account activation, and per-account resend limits. SMTP delivery is configured to require STARTTLS, but no real provider credentials or transmission test are present. No transactional mail outbox, IP-level rate limit, login/session lifecycle, recovery, or profile authorization is implemented. OTP pepper must come from a dedicated secret source, and OTPs must never be logged or returned in production. See `PHASE_2_PLAN.md` for gates and sequence.

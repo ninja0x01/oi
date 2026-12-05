@@ -1,0 +1,281 @@
+//! Persistence and lifecycle handling for email verification challenges.
+//!
+//! Delivery is deliberately kept outside this module. Callers must send the
+//! returned code through a configured mail adapter and must never log it.
+
+use sqlx::{PgPool, Postgres, Transaction, postgres::PgRow};
+
+use crate::identity::{IdentityInputError, generate_otp, normalize_email, otp_digest, verify_otp};
+
+const CHALLENGE_LIFETIME_MINUTES: i64 = 10;
+
+/// A newly persisted challenge and its transient delivery code.
+///
+/// The code is returned only to the trusted delivery layer; it is never stored
+/// in plaintext in PostgreSQL.
+pub struct NewEmailChallenge {
+    pub id: String,
+    pub code: String,
+}
+
+#[derive(Debug)]
+pub enum VerificationError {
+    Database(sqlx::Error),
+    InvalidPepper(IdentityInputError),
+}
+
+impl From<sqlx::Error> for VerificationError {
+    fn from(error: sqlx::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+/// Creates a fresh email challenge, invalidating any prior active challenge.
+pub async fn create_email_challenge(
+    pool: &PgPool,
+    user_id: &str,
+    pepper: &[u8],
+) -> Result<NewEmailChallenge, VerificationError> {
+    let mut transaction = pool.begin().await?;
+    let challenge =
+        create_email_challenge_in_transaction(&mut transaction, user_id, pepper).await?;
+    transaction.commit().await?;
+    Ok(challenge)
+}
+
+/// Creates a verification resend for an unverified account with a per-account
+/// cooldown and hourly cap. Unknown and ineligible addresses return `None`.
+pub async fn resend_pending_email_challenge(
+    pool: &PgPool,
+    email: &str,
+    pepper: &[u8],
+) -> Result<Option<NewEmailChallenge>, VerificationError> {
+    let Ok(email_normalized) = normalize_email(email) else {
+        return Ok(None);
+    };
+    let mut transaction = pool.begin().await?;
+    let user_id: Option<String> = sqlx::query_scalar(
+        "SELECT id::text FROM app_users \
+         WHERE email_normalized = $1 AND account_status = 'pending_contact' \
+           AND email_verified_at IS NULL \
+         FOR UPDATE",
+    )
+    .bind(email_normalized)
+    .fetch_optional(&mut *transaction)
+    .await?;
+
+    let Some(user_id) = user_id else {
+        transaction.commit().await?;
+        return Ok(None);
+    };
+
+    let eligible: bool = sqlx::query_scalar(
+        "SELECT count(*) < 3 AND COALESCE( \
+             max(created_at) < now() - interval '30 seconds', true) \
+         FROM verification_challenges \
+         WHERE user_id = $1::uuid AND purpose = 'email_verify' \
+           AND created_at > now() - interval '1 hour'",
+    )
+    .bind(&user_id)
+    .fetch_one(&mut *transaction)
+    .await?;
+
+    if !eligible {
+        transaction.commit().await?;
+        return Ok(None);
+    }
+
+    let challenge =
+        create_email_challenge_in_transaction(&mut transaction, &user_id, pepper).await?;
+    transaction.commit().await?;
+    Ok(Some(challenge))
+}
+
+pub(crate) async fn create_email_challenge_in_transaction(
+    transaction: &mut Transaction<'_, Postgres>,
+    user_id: &str,
+    pepper: &[u8],
+) -> Result<NewEmailChallenge, VerificationError> {
+    let code = generate_otp();
+
+    sqlx::query("SELECT id FROM app_users WHERE id = $1::uuid FOR UPDATE")
+        .bind(user_id)
+        .fetch_optional(&mut **transaction)
+        .await?
+        .ok_or(sqlx::Error::RowNotFound)?;
+
+    sqlx::query(
+        "UPDATE verification_challenges \
+         SET consumed_at = now() \
+         WHERE user_id = $1::uuid AND purpose = 'email_verify' AND consumed_at IS NULL",
+    )
+    .bind(user_id)
+    .execute(&mut **transaction)
+    .await?;
+
+    // Insert a temporary fixed-size digest to obtain the challenge UUID, then
+    // replace it with the account- and challenge-bound HMAC before commit.
+    let id: String = sqlx::query_scalar(
+        "INSERT INTO verification_challenges \
+         (user_id, purpose, code_digest, expires_at) \
+         VALUES ($1::uuid, 'email_verify', $2, now() + ($3 * interval '1 minute')) \
+         RETURNING id::text",
+    )
+    .bind(user_id)
+    .bind([0_u8; 32].as_slice())
+    .bind(CHALLENGE_LIFETIME_MINUTES)
+    .fetch_one(&mut **transaction)
+    .await?;
+
+    let digest =
+        otp_digest(pepper, user_id, &id, &code).map_err(VerificationError::InvalidPepper)?;
+    sqlx::query("UPDATE verification_challenges SET code_digest = $1 WHERE id = $2::uuid")
+        .bind(digest.as_slice())
+        .bind(&id)
+        .execute(&mut **transaction)
+        .await?;
+
+    Ok(NewEmailChallenge { id, code })
+}
+
+/// Verifies an email code, consuming it once and activating pending accounts.
+/// Invalid, expired, exhausted, consumed, and unknown challenges all return
+/// `Ok(false)` so an HTTP layer can use one generic external response.
+pub async fn verify_email_challenge(
+    pool: &PgPool,
+    user_id: &str,
+    challenge_id: &str,
+    candidate_code: &str,
+    pepper: &[u8],
+) -> Result<bool, VerificationError> {
+    let mut transaction = pool.begin().await?;
+    let row = sqlx::query(
+        "SELECT code_digest, expires_at > now() AS is_live, attempts, max_attempts \
+         FROM verification_challenges \
+         WHERE id = $1::uuid AND user_id = $2::uuid \
+           AND purpose = 'email_verify' AND consumed_at IS NULL \
+         FOR UPDATE",
+    )
+    .bind(challenge_id)
+    .bind(user_id)
+    .fetch_optional(&mut *transaction)
+    .await?;
+
+    let result = verify_loaded_challenge(
+        &mut transaction,
+        row,
+        user_id,
+        challenge_id,
+        candidate_code,
+        pepper,
+    )
+    .await?;
+    transaction.commit().await?;
+    Ok(result)
+}
+
+/// Finds the latest active email challenge by normalized address and verifies
+/// it without exposing whether an account or challenge exists.
+pub async fn verify_email_code(
+    pool: &PgPool,
+    email: &str,
+    candidate_code: &str,
+    pepper: &[u8],
+) -> Result<bool, VerificationError> {
+    let Ok(email_normalized) = normalize_email(email) else {
+        return Ok(false);
+    };
+    let mut transaction = pool.begin().await?;
+    let row = sqlx::query(
+        "SELECT u.id::text AS user_id, c.id::text AS challenge_id, \
+                c.code_digest, c.expires_at > now() AS is_live, c.attempts, c.max_attempts \
+         FROM app_users u \
+         JOIN verification_challenges c ON c.user_id = u.id \
+         WHERE u.email_normalized = $1 AND c.purpose = 'email_verify' \
+           AND c.consumed_at IS NULL \
+         ORDER BY c.created_at DESC LIMIT 1 FOR UPDATE OF c",
+    )
+    .bind(email_normalized)
+    .fetch_optional(&mut *transaction)
+    .await?;
+
+    let Some(row) = row else {
+        transaction.commit().await?;
+        return Ok(false);
+    };
+    let user_id: String = sqlx::Row::try_get(&row, "user_id")?;
+    let challenge_id: String = sqlx::Row::try_get(&row, "challenge_id")?;
+    let result = verify_loaded_challenge(
+        &mut transaction,
+        Some(row),
+        &user_id,
+        &challenge_id,
+        candidate_code,
+        pepper,
+    )
+    .await?;
+    transaction.commit().await?;
+    Ok(result)
+}
+
+async fn verify_loaded_challenge(
+    transaction: &mut Transaction<'_, Postgres>,
+    row: Option<PgRow>,
+    user_id: &str,
+    challenge_id: &str,
+    candidate_code: &str,
+    pepper: &[u8],
+) -> Result<bool, VerificationError> {
+    let Some(row) = row else {
+        return Ok(false);
+    };
+
+    let digest: Vec<u8> = sqlx::Row::try_get(&row, "code_digest")?;
+    let is_live: bool = sqlx::Row::try_get(&row, "is_live")?;
+    let attempts: i16 = sqlx::Row::try_get(&row, "attempts")?;
+    let max_attempts: i16 = sqlx::Row::try_get(&row, "max_attempts")?;
+
+    if !is_live || attempts >= max_attempts {
+        sqlx::query(
+            "UPDATE verification_challenges SET consumed_at = now() \
+             WHERE id = $1::uuid AND consumed_at IS NULL",
+        )
+        .bind(challenge_id)
+        .execute(&mut **transaction)
+        .await?;
+        return Ok(false);
+    }
+
+    if !verify_otp(pepper, user_id, challenge_id, candidate_code, &digest) {
+        sqlx::query(
+            "UPDATE verification_challenges \
+             SET attempts = attempts + 1, \
+                 consumed_at = CASE WHEN attempts + 1 >= max_attempts THEN now() ELSE consumed_at END \
+             WHERE id = $1::uuid AND consumed_at IS NULL",
+        )
+        .bind(challenge_id)
+        .execute(&mut **transaction)
+        .await?;
+        return Ok(false);
+    }
+
+    sqlx::query(
+        "UPDATE verification_challenges SET consumed_at = now() \
+         WHERE id = $1::uuid AND consumed_at IS NULL",
+    )
+    .bind(challenge_id)
+    .execute(&mut **transaction)
+    .await?;
+    sqlx::query(
+        "UPDATE app_users \
+         SET email_verified_at = COALESCE(email_verified_at, now()), \
+             account_status = CASE WHEN account_status = 'pending_contact' THEN 'active' ELSE account_status END, \
+             updated_at = now() \
+         WHERE id = $1::uuid AND account_status IN ('pending_contact', 'active', 'suspended')",
+    )
+    .bind(user_id)
+    .execute(&mut **transaction)
+    .await?;
+
+    Ok(true)
+}

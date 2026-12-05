@@ -1,0 +1,40 @@
+# OI persistent implementation tracker
+
+Updated 2026-12-05 (Asia/Calcutta).
+
+## Current phase
+**Phase 2 — in progress.** Phase 1 acceptance gates were satisfied on 2026-12-05. Phase 2 now includes tested credential primitives and registration/email-verification API foundations; login, session, recovery, profile, and client flows remain incomplete.
+
+## Status legend
+- `DONE` = acceptance criteria verified with recorded evidence.
+- `IN PROGRESS` = work exists but one or more checks/criteria remain.
+- `BLOCKED` = required external capability or input is unavailable; independent work continues.
+- `NOT STARTED` = no implementation yet.
+
+## Phase 1 work items
+| Item | State | Evidence / next action |
+|---|---|---|
+| Inspect source prompt/reference/repository | DONE | Master prompt read in full; inspected full 1920×1080 composite reference; repository initially only contained prompt and image; not a Git repository. |
+| Requirements, architecture, design tokens/reference analysis | DONE | All nine reference screens inspected; observed and proposed rules documented; collection screens compared qualitatively. Accessibility validation is later work. |
+| Threat model and persistent tracker | DONE | Threat model, security baseline, plan, blockers, test/performance/visual reports and tracker exist. No security audit is claimed. |
+| TypeScript workspace and app structure | DONE | Next 16.5 / Expo 58 and npm lockfile; web/mobile typechecks, web lint and web production build pass. Expo compatibility check passed offline with its reliability caveat. Mobile native build is deferred. |
+| Rust workspace and Axum structure | DONE | Rustup and Visual Studio C++ Build Tools installed; `Cargo.lock`, format check, workspace check, one health-handler unit test, and Clippy pass. |
+| Local infrastructure | DONE | Postgres/Redis/NATS Compose configuration passes `docker compose config`; Docker daemon was unavailable, so service health remains unverified. |
+| Automated checks and visual evidence | DONE | Available web/mobile typechecks, web lint/build, Rust fmt/check/test/Clippy, and Compose syntax pass. Collection welcome/list screens were compared; create/cancel/submit were browser-checked. Mobile corrections fit the viewport. Screenshots are not persisted and current browser console logs were not captured. |
+
+## Phase 2 work items
+| Item | State | Evidence / next action |
+|---|---|---|
+| Credential normalization and password policy | IN PROGRESS | Basic ASCII email/username normalization and password bounds pass tests. Product validation and broader international email handling remain open. |
+| Password hashing and OTP primitives | IN PROGRESS | Argon2id salted PHC hashes, CSPRNG six-digit OTP generation, challenge-bound HMAC digest, and constant-time comparison pass tests. Persistence service enforces 10-minute expiry, five attempts, one-time use, challenge replacement, and activates verified accounts transactionally. Email delivery uses required SMTP STARTTLS config; provider credentials are not configured here. |
+| PostgreSQL identity persistence and API contracts | IN PROGRESS | SQLx pool/startup migrations and identity tables exist. PostgreSQL integration test covers startup migrations, uniqueness/private defaults, challenge lifecycle, account activation, readiness, and routes. Resend has a per-account 30-second cooldown and three-per-hour cap. IP-level throttling and an outbox remain open. |
+| Registration, login, recovery, sessions | IN PROGRESS | Registration and email verification/resend routes exist with generic duplicate/verification responses; route tests use a fake mail sender. Login, recovery, session lifecycle, actual SMTP delivery, and frontend onboarding remain. |
+| Profile, privacy and onboarding flows | NOT STARTED | Define authorization and age-appropriate defaults; implement server contracts before web/mobile flows. |
+
+## GitHub workflow
+| Item | State | Evidence / next action |
+|---|---|---|
+| Git history and remote branches | IN PROGRESS | Initialized local Git and fetched the existing remote `main` commit (README only). Preserve that commit, add the project snapshot, create the documented workstream branches, and push after reviewing the staged contents. |
+
+## Phase status
+Phase 1 is complete at its documented acceptance gates. Phase 2 is in progress; Phases 3–12 are NOT STARTED. No production authentication, security review, deployment, capacity claims, or production readiness are complete.

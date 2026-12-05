@@ -1,0 +1,13 @@
+{
+  "name": "oi",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=22.13.0" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev:web": "npm --workspace @oi/web run dev",
+    "build:web": "npm --workspace @oi/web run build",
+    "typecheck": "npm --workspace @oi/web run typecheck",
+    "lint": "npm --workspace @oi/web run lint"
+  }
+}

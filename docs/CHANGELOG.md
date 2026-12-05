@@ -1,0 +1,54 @@
+# Changelog
+
+## 2026-12-05 — Phase 2 persistence foundation
+- Added SQLx PostgreSQL pooling and embedded startup migrations for initial users, verification challenges, profiles, and auth sessions; profiles default to private.
+- Exposed a testable Axum application with `/healthz` and database-backed `/readyz`.
+- Added email verification persistence for ten-minute, five-attempt, single-use challenges with HMAC digests and transactional activation of pending accounts; old active challenges are invalidated when replaced.
+- Added an explicitly run PostgreSQL integration test for startup migrations, unique email/username, private defaults, wrong/expired/exhausted/replayed challenge rejection, valid verification, and readiness. Verified against a disposable PostgreSQL 18 cluster, then stopped and removed it.
+- Formatting, offline workspace check, six unit tests at that checkpoint, Clippy, and the database integration test pass. Registration/login routes, email delivery, request/resend throttles, sessions, recovery, and profile authorization were not complete at that checkpoint.
+
+## 2026-12-05 — Phase 2 registration API
+- Added transactional pending-account creation with Argon2 password hashing off the async executor, normalized email/username, private profile, and initial verification challenge.
+- Added `/api/v1/auth/register`, `/api/v1/auth/verify-email`, and `/api/v1/auth/verification/resend`. Responses avoid account enumeration and never include OTPs; resend is limited per account.
+- Added a TLS-required STARTTLS SMTP delivery adapter configured through environment variables and a 16 KiB JSON request-body limit. Secrets remain untracked and `.env.example` lists names only.
+- Database integration tests exercise registration/verification/resend routes using a fake mailer. They do not validate real SMTP delivery; no SMTP credentials are configured. Seven unit tests, workspace check, formatting, and Clippy pass. IP-level throttling and transactional mail outbox remain open.
+
+## 2026-12-05 — GitHub branch workflow
+- Initialized local Git against the existing GitHub `main` history and confirmed the remote contains only its README initial commit.
+- Added a branch map and push checklist for `phase-2/backend`, `phase-2/security`, `phase-1/ui`, and `phase-2/frontend`; project snapshot push is pending staged-content review.
+
+## 2026-12-05 — Phase 2 credential foundations
+- Started Phase 2 and added a dedicated phase plan with measurable acceptance gates and an ordered implementation sequence.
+- Added Rust identity helpers for basic email/username normalization, a 12–128 character password bound, Argon2id PHC hashing/verification, six-digit CSPRNG OTPs, keyed HMAC-SHA-256 challenge digests, and constant-time digest comparison.
+- Added five identity unit tests; `cargo fmt`, offline workspace check, six total Rust tests, and Clippy pass. New crates were fetched after a sandboxed registry lookup failed.
+- At this helper-only checkpoint, there were no authentication routes, OTP delivery, sessions, account recovery, profile authorization, or client onboarding; the verification persistence service was added in the later entry above.
+
+## 2026-12-04 — Initial Phase 1 baseline
+- Read `MASTER_PROMPT.md` and inspected the composite reference image.
+- Recorded requirements, architecture, design-system observations, security threat model, implementation plan, progress, test, performance, visual QA, and blockers.
+- Added strict TypeScript Next.js and Expo workspace manifests, responsive web visual foundation, Rust/Axum health endpoint skeleton, semantic token module, and local Postgres/Redis/NATS Compose config.
+- `docker compose config --quiet` passed. At baseline, npm, Docker daemon, Rust/Cargo, and Git repository availability remained unverified.
+- No production functionality, security review, capacity test, deployment, or screenshot comparison is marked complete.
+
+## 2026-12-04 — Browser review and correction
+- Inspected desktop (1536×817) and mobile (390×844) web renders. A missing favicon returned 404; added `apps/web/src/app/icon.svg`, rebuilt, and confirmed the browser console was clear.
+- Web and mobile TypeScript checks, web lint and build pass. Compose syntax validates; Rust and Docker runtime checks remain blocked.
+- The editorial root route is not one of the reference app screens; direct screen-to-reference comparison remains open.
+
+## 2026-12-05 — Rust toolchain and collection screen
+- Installed Visual Studio C++ Build Tools after the first incomplete installer run; verified `link.exe` through the Visual Studio developer shell.
+- Rust workspace check, formatting, one health-handler unit test, and Clippy pass.
+- Replaced the editorial placeholder with responsive collection welcome/list screens and an in-memory create-collection flow. Aligned core CSS colors with the required OI palette.
+- Fixed the Windows Turbopack PostCSS worker connection failure by using Next's worker-thread plugin runtime strategy; production build now passes.
+- Browser screenshot and interaction review for this revision was initially interrupted and then resumed. See the visual review entry below.
+
+## 2026-12-05 — Collection visual review
+- Captured and compared welcome and created-collection list screens at 1536×817 desktop and 390×844 mobile viewport sizes.
+- Corrected the mobile bottom bar to group navigation on the left and place the dark create control at the lower right; reduced welcome height after the first capture exposed vertical overflow.
+- Browser-tested dialog open, close, and create; the created collection appears in the list as in-memory state.
+- Recorded remaining visual differences: CSS artwork instead of travel photography, no saved screenshot artifacts, and no direct browser console capture.
+
+## 2026-12-04 — Phase 1 verification continuation
+- Registry install generated `package-lock.json`; fixed the Reanimated/Worklets peer mismatch and aligned Expo versions with its bundled SDK map.
+- Web typecheck, lint, production build, Expo offline dependency check, manifest parsing, TOML parsing, and Compose syntax validation passed; detailed command evidence is in `TEST_REPORT.md`.
+- Earlier screenshot review was stopped by the user's physical Escape input. Rust toolchain is now installed and verified; Docker daemon remains unavailable.

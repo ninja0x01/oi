@@ -1,0 +1,55 @@
+# Test and command evidence
+
+Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspection, not inferred outcomes.
+
+## Environment discovery
+
+| Command | Result |
+|---|---|
+| `node --version` | `v24.11.1` |
+| `npm --version` | `11.6.0` |
+| `docker --version` | `Docker version 29.8.0, build 88096ef` |
+| `cargo --version` | `cargo 1.100.1 (3acc79c0c 2026-11-05)` (Rustup installed; Cargo bin must be added to PATH). |
+| `rustc --version` | `rustc 1.100.1 (20ddd0171 2026-11-25)`. |
+| Visual Studio Build Tools | `17.14.45`; VC tools `14.44.35207`; `link.exe` found and developer shell available. |
+| `git status --short --branch` | Failed: directory is not a Git repository. |
+
+## Implementation checks
+
+| Command | Result |
+|---|---|
+| `docker compose -f infrastructure/docker/compose.yaml config --quiet` (with local-only environment values supplied inline) | PASS, exit 0. Compose syntax/interpolation validates; services were not started. |
+| PowerShell `ConvertFrom-Json` over package/TS/app manifests | PASS, exit 0; all 7 JSON files parsed. |
+| Python `tomllib` over `backend/**/Cargo.toml` | PASS, exit 0; both Rust TOML manifests parsed. |
+| `node --check apps/web/eslint.config.mjs` | PASS, exit 0. |
+| `npm install --no-audit --no-fund` | PASS, exit 0; generated `package-lock.json`. Reanimated/Worklets peer mismatch was fixed by aligning Worklets with the Expo SDK map. |
+| `npm run typecheck` | PASS, exit 0 (`tsc --noEmit`, web). |
+| `npm run lint` | PASS, exit 0 after correcting the PostCSS config export warning. |
+| `npm --workspace @oi/mobile run typecheck` | PASS, exit 0 (`tsc --noEmit`). |
+| `npx expo install --check` (mobile) | PASS, exit 0 using Expo's bundled compatibility map. Network lookup was unavailable, so Expo marks this offline validation unreliable. |
+| `npm run build:web` before worker strategy setting | FAIL in sandbox and elevated run: Turbopack PostCSS child process could not connect to loopback (`EACCES 127.0.0.1`). |
+| `npm run build:web` after setting `experimental.turbopackPluginRuntimeStrategy: "workerThreads"` | PASS, exit 0; Next.js 16.5 compiled and prerendered `/`, `/_not-found`, and `/icon.svg`. |
+| `cargo fmt --all -- --check` (from `backend`, Rustup bin on PATH) | PASS, exit 0. |
+| `cargo check --workspace` (from `backend`, Visual Studio Developer PowerShell) | PASS, exit 0. |
+| `cargo test --workspace` | PASS, exit 0; 1 Rust health-handler unit test passed. No integration or end-to-end tests exist yet. |
+| `cargo clippy --workspace --all-targets -- -D warnings` | PASS, exit 0. |
+| Phase 2 `cargo fmt --all -- --check` | PASS, exit 0 after formatting the testable Axum library and readiness assertion. |
+| Phase 2 `cargo check --workspace --offline` | PASS, exit 0 with SQLx 0.9.1 PostgreSQL pool and embedded migration support. |
+| Phase 2 `cargo test --workspace --offline` | PASS, exit 0; six identity/SMTP-config helper tests and one `/healthz` route test pass; the PostgreSQL integration test is intentionally ignored by default because it requires a disposable DB. |
+| Phase 2 `cargo clippy --workspace --all-targets --offline -- -D warnings` | PASS, exit 0. |
+| Phase 2 `cargo test -p oi-api --test identity_schema --offline -- --ignored` | PASS, exit 0 against a temporary PostgreSQL 18 cluster; API startup migrations applied and reapplied, unique email/username and private profile default verified, wrong/expired/exhausted/replayed OTPs rejected, valid OTP activated the account, resend cooldown enforced, registration/verification routes exercised with a fake mailer, duplicate registration response matched the generic success response, and `/readyz` returned 200. No external email was sent. Temporary cluster stopped and removed. |
+| Phase 2 SMTP adapter | PASS, compiled through workspace check and Clippy with Lettre 0.11.25. STARTTLS is required by the configured transport. No SMTP server credentials are available, so delivery itself has not been exercised. |
+| `rustup component add rustfmt clippy` | PASS, exit 0. |
+| `docker info --format '{{.ServerVersion}}'` | BLOCKED, exit 1: Docker CLI cannot connect to Docker Desktop Linux engine named pipe (daemon unavailable). |
+| `git ls-remote --heads https://github.com/ninja0x01/oi.git` | PASS, exit 0; remote `main` exists at its initial README-only commit and was fetched before local project history is added. |
+| Local Git initialization and `git switch -c main --track origin/main` | PASS, exit 0; remote README/history preserved. Project snapshot has not been committed or pushed yet. |
+
+## Visual and interaction evidence
+
+The previous editorial placeholder was captured in Chrome at desktop 1536×817 and mobile emulation 390×844; its missing `/favicon.ico` (404) was fixed with `apps/web/src/app/icon.svg`, rebuilt, and its console was clear after reload. That older review was layout-only and is not evidence for the current collection screen.
+
+The current root route renders the collection welcome state. Browser checks at desktop 1536×817 and mobile 390×844 captured and visually reviewed the welcome and list screens against the collection portion of the 1920×1080 composite board. The first mobile review found the create button centered and excess vertical height; CSS was corrected to place create at the bottom right and fit the welcome screen without a scrollbar. The create action opened the dialog, submission of “Summer by the sea” created a list entry and closed the dialog, and the close control dismissed the dialog. Collection state is in-memory only. Screenshots were visually inspected but not persisted as files; browser console logs were not directly captured. Comparison is qualitative and no similarity score is claimed.
+
+## Pending
+
+Phase 2: transactional email outbox and retries, IP-level rate limits, SMTP delivery check, login/recovery/session lifecycle, profile/privacy authorization, onboarding web/mobile clients, and authorization/interaction tests. Infrastructure and project-wide follow-ups: Docker daemon/service health, online Expo dependency validation, security/static checks, direct comparison with individual reference screens, theme/accessibility checks, mobile native build, real local photography assets, and saved screenshot evidence.

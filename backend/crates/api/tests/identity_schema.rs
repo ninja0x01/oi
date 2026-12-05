@@ -1,0 +1,470 @@
+use axum::{
+    body::{Body, to_bytes},
+    http::{Request, StatusCode},
+};
+use oi_api::{
+    application, application_with_identity, database,
+    email_delivery::{DeliveryError, VerificationEmailSender},
+    registration, verification,
+};
+use sqlx::PgPool;
+use std::{
+    future::Future,
+    pin::Pin,
+    sync::{Arc, Mutex},
+};
+use tower::ServiceExt;
+
+#[derive(Clone, Default)]
+struct CaptureMailer(Arc<Mutex<Vec<(String, String)>>>);
+
+impl VerificationEmailSender for CaptureMailer {
+    fn send_verification<'a>(
+        &'a self,
+        recipient: &'a str,
+        code: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<(), DeliveryError>> + Send + 'a>> {
+        let deliveries = Arc::clone(&self.0);
+        let recipient = recipient.to_owned();
+        let code = code.to_owned();
+        Box::pin(async move {
+            deliveries
+                .lock()
+                .expect("capture lock is available")
+                .push((recipient, code));
+            Ok(())
+        })
+    }
+}
+
+static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+async fn apply_migrations(pool: &PgPool) {
+    MIGRATOR.run(pool).await.expect("identity migrations apply");
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated disposable PostgreSQL database; run explicitly with --ignored"]
+async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
+    let database_url = std::env::var("DATABASE_URL")
+        .expect("DATABASE_URL must point to a disposable PostgreSQL test database");
+    let pool = database::connect_and_migrate(&database_url)
+        .await
+        .expect("database connects and startup migrations apply");
+    apply_migrations(&pool).await;
+    apply_migrations(&pool).await;
+
+    let first_user_id: String = sqlx::query_scalar(
+        "INSERT INTO app_users (email_normalized, password_hash) \
+         VALUES ($1, '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$hash') RETURNING id::text",
+    )
+    .bind("person@example.com")
+    .fetch_one(&pool)
+    .await
+    .expect("first user inserts");
+
+    let duplicate_email = sqlx::query(
+        "INSERT INTO app_users (email_normalized, password_hash) \
+         VALUES ($1, '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$hash')",
+    )
+    .bind("person@example.com")
+    .execute(&pool)
+    .await;
+    assert!(duplicate_email.is_err(), "email identity must be unique");
+
+    sqlx::query("INSERT INTO profiles (user_id, username_normalized) VALUES ($1::uuid, $2)")
+        .bind(&first_user_id)
+        .bind("oi_creator")
+        .execute(&pool)
+        .await
+        .expect("profile inserts");
+
+    let visibility: String =
+        sqlx::query_scalar("SELECT visibility FROM profiles WHERE user_id = $1::uuid")
+            .bind(&first_user_id)
+            .fetch_one(&pool)
+            .await
+            .expect("profile visibility is queryable");
+    assert_eq!(
+        visibility, "private",
+        "new profiles must default to private"
+    );
+
+    let second_user_id: String = sqlx::query_scalar(
+        "INSERT INTO app_users (email_normalized, password_hash) \
+         VALUES ($1, '$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$hash') RETURNING id::text",
+    )
+    .bind("second@example.com")
+    .fetch_one(&pool)
+    .await
+    .expect("second user inserts");
+    let duplicate_username =
+        sqlx::query("INSERT INTO profiles (user_id, username_normalized) VALUES ($1::uuid, $2)")
+            .bind(&second_user_id)
+            .bind("oi_creator")
+            .execute(&pool)
+            .await;
+    assert!(
+        duplicate_username.is_err(),
+        "username identity must be unique"
+    );
+
+    let pepper = [71_u8; 32];
+    let challenge = verification::create_email_challenge(&pool, &second_user_id, &pepper)
+        .await
+        .expect("challenge is created with a keyed digest");
+    let stored_digest: Vec<u8> =
+        sqlx::query_scalar("SELECT code_digest FROM verification_challenges WHERE id = $1::uuid")
+            .bind(&challenge.id)
+            .fetch_one(&pool)
+            .await
+            .expect("challenge digest is stored");
+    assert_ne!(stored_digest.as_slice(), challenge.code.as_bytes());
+
+    let wrong_code = if challenge.code == "000000" {
+        "000001"
+    } else {
+        "000000"
+    };
+    assert!(
+        !verification::verify_email_challenge(
+            &pool,
+            &second_user_id,
+            &challenge.id,
+            wrong_code,
+            &pepper,
+        )
+        .await
+        .expect("wrong code is processed"),
+        "wrong code is rejected"
+    );
+    assert!(
+        verification::verify_email_challenge(
+            &pool,
+            &second_user_id,
+            &challenge.id,
+            &challenge.code,
+            &pepper,
+        )
+        .await
+        .expect("correct code is processed"),
+        "correct code verifies the account"
+    );
+    assert!(
+        !verification::verify_email_challenge(
+            &pool,
+            &second_user_id,
+            &challenge.id,
+            &challenge.code,
+            &pepper,
+        )
+        .await
+        .expect("replayed code is processed"),
+        "consumed code cannot be replayed"
+    );
+    let account_status: String =
+        sqlx::query_scalar("SELECT account_status FROM app_users WHERE id = $1::uuid")
+            .bind(&second_user_id)
+            .fetch_one(&pool)
+            .await
+            .expect("verified account state is queryable");
+    assert_eq!(account_status, "active");
+
+    let replaced = verification::create_email_challenge(&pool, &second_user_id, &pepper)
+        .await
+        .expect("first active challenge is created");
+    let replacement = verification::create_email_challenge(&pool, &second_user_id, &pepper)
+        .await
+        .expect("new challenge replaces the previous active one");
+    assert!(
+        !verification::verify_email_challenge(
+            &pool,
+            &second_user_id,
+            &replaced.id,
+            &replaced.code,
+            &pepper,
+        )
+        .await
+        .expect("replaced challenge is rejected"),
+        "replaced challenge cannot verify the account"
+    );
+    assert!(
+        verification::verify_email_challenge(
+            &pool,
+            &second_user_id,
+            &replacement.id,
+            &replacement.code,
+            &pepper,
+        )
+        .await
+        .expect("replacement challenge is valid"),
+        "only the replacement challenge is valid"
+    );
+
+    let limited = verification::create_email_challenge(&pool, &second_user_id, &pepper)
+        .await
+        .expect("new challenge is created");
+    for _ in 0..5 {
+        assert!(
+            !verification::verify_email_challenge(
+                &pool,
+                &second_user_id,
+                &limited.id,
+                wrong_code,
+                &pepper,
+            )
+            .await
+            .expect("failed attempt is counted"),
+            "wrong code is rejected"
+        );
+    }
+    assert!(
+        !verification::verify_email_challenge(
+            &pool,
+            &second_user_id,
+            &limited.id,
+            &limited.code,
+            &pepper,
+        )
+        .await
+        .expect("exhausted challenge is rejected"),
+        "challenge cannot succeed after the attempt limit"
+    );
+
+    let expired = verification::create_email_challenge(&pool, &second_user_id, &pepper)
+        .await
+        .expect("replacement challenge is created");
+    sqlx::query(
+        "UPDATE verification_challenges \
+         SET created_at = now() - interval '2 minutes', \
+             expires_at = now() - interval '1 second' \
+         WHERE id = $1::uuid",
+    )
+    .bind(&expired.id)
+    .execute(&pool)
+    .await
+    .expect("challenge can be expired for the test");
+    assert!(
+        !verification::verify_email_challenge(
+            &pool,
+            &second_user_id,
+            &expired.id,
+            &expired.code,
+            &pepper,
+        )
+        .await
+        .expect("expired challenge is rejected"),
+        "expired code cannot verify an account"
+    );
+
+    let response = application(pool.clone())
+        .oneshot(
+            Request::builder()
+                .uri("/readyz")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("readiness route responds");
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let registered = registration::create_pending_account(
+        &pool,
+        " NewPerson@Example.com ",
+        "New.Creator",
+        "a long and sufficiently private passphrase".to_owned(),
+        &pepper,
+    )
+    .await
+    .expect("registration creates a pending user and challenge atomically");
+    assert_eq!(registered.email_normalized, "newperson@example.com");
+    assert_eq!(registered.username_normalized, "new.creator");
+    assert_eq!(registered.email_challenge.code.len(), 6);
+
+    let registered_state: (String, String) = sqlx::query_as(
+        "SELECT u.account_status, p.visibility FROM app_users u \
+         JOIN profiles p ON p.user_id = u.id WHERE u.id = $1::uuid",
+    )
+    .bind(&registered.user_id)
+    .fetch_one(&pool)
+    .await
+    .expect("registered account and profile are available");
+    assert_eq!(
+        registered_state,
+        ("pending_contact".into(), "private".into())
+    );
+
+    let duplicate_email = registration::create_pending_account(
+        &pool,
+        "NEWPERSON@example.com",
+        "another.name",
+        "another long and sufficiently private passphrase".to_owned(),
+        &pepper,
+    )
+    .await;
+    assert!(matches!(
+        duplicate_email,
+        Err(registration::RegistrationError::Conflict)
+    ));
+
+    let duplicate_username = registration::create_pending_account(
+        &pool,
+        "different@example.com",
+        "NEW.CREATOR",
+        "another long and sufficiently private passphrase".to_owned(),
+        &pepper,
+    )
+    .await;
+    assert!(matches!(
+        duplicate_username,
+        Err(registration::RegistrationError::Conflict)
+    ));
+
+    let mailer = CaptureMailer::default();
+    let api = application_with_identity(
+        pool.clone(),
+        Arc::new(mailer.clone()),
+        Arc::<[u8]>::from(pepper.to_vec()),
+    );
+    let register_response = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/register")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": "ApiPerson@Example.com",
+                        "username": "Api.Person",
+                        "password": "a separate and sufficiently private passphrase"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("registration route responds");
+    assert_eq!(register_response.status(), StatusCode::ACCEPTED);
+    let register_body = to_bytes(register_response.into_body(), 4096)
+        .await
+        .expect("registration response is bounded");
+    let register_text = String::from_utf8(register_body.to_vec()).unwrap();
+    let deliveries = mailer.0.lock().expect("capture lock is available").clone();
+    let (delivery_email, delivery_code) = deliveries.first().expect("verification email was sent");
+    assert_eq!(delivery_email, "apiperson@example.com");
+    assert!(
+        !register_text.contains(delivery_code),
+        "OTP must not be exposed in the HTTP response"
+    );
+
+    sqlx::query(
+        "UPDATE verification_challenges SET created_at = now() - interval '31 seconds' \
+         WHERE user_id = (SELECT id FROM app_users WHERE email_normalized = $1) \
+           AND purpose = 'email_verify' AND consumed_at IS NULL",
+    )
+    .bind(delivery_email)
+    .execute(&pool)
+    .await
+    .expect("test challenge is aged past the resend cooldown");
+    let resend_response = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/verification/resend")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({ "email": delivery_email })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("resend route responds");
+    assert_eq!(resend_response.status(), StatusCode::ACCEPTED);
+    let _ = to_bytes(resend_response.into_body(), 4096)
+        .await
+        .expect("resend response is bounded");
+    let deliveries = mailer.0.lock().expect("capture lock is available").clone();
+    assert_eq!(
+        deliveries.len(),
+        2,
+        "eligible resend delivers a replacement code"
+    );
+    let (_, replacement_code) = &deliveries[1];
+
+    let throttled_resend = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/verification/resend")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({ "email": delivery_email })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("throttled resend route responds");
+    assert_eq!(throttled_resend.status(), StatusCode::ACCEPTED);
+    let _ = to_bytes(throttled_resend.into_body(), 4096)
+        .await
+        .expect("throttled response is bounded");
+    assert_eq!(
+        mailer.0.lock().expect("capture lock is available").len(),
+        2,
+        "cooldown prevents a second rapid resend"
+    );
+
+    let verify_response = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/verify-email")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": delivery_email,
+                        "code": replacement_code
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("verification route responds");
+    assert_eq!(verify_response.status(), StatusCode::ACCEPTED);
+    let verify_body = to_bytes(verify_response.into_body(), 4096)
+        .await
+        .expect("verification response is bounded");
+    let verify_text = String::from_utf8(verify_body.to_vec()).unwrap();
+    assert!(!verify_text.contains(delivery_code));
+
+    let duplicate_response = api
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/register")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": "apiperson@example.com",
+                        "username": "different.handle",
+                        "password": "another sufficiently private long passphrase"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("duplicate registration route responds");
+    assert_eq!(duplicate_response.status(), StatusCode::ACCEPTED);
+    let duplicate_body = to_bytes(duplicate_response.into_body(), 4096)
+        .await
+        .expect("duplicate response is bounded");
+    assert_eq!(duplicate_body.as_ref(), register_text.as_bytes());
+
+    pool.close().await;
+}

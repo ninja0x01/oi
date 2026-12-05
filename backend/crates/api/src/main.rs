@@ -1,0 +1,34 @@
+use std::sync::Arc;
+
+use oi_api::{
+    application, application_with_identity, database, email_delivery::SmtpVerificationSender,
+};
+use tokio::net::TcpListener;
+use tracing_subscriber::EnvFilter;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .init();
+
+    let database_url = std::env::var("DATABASE_URL")?;
+    let pool = database::connect_and_migrate(&database_url).await?;
+    let configured_mailer = SmtpVerificationSender::from_env().map_err(std::io::Error::other)?;
+    let configured_pepper = std::env::var("OI_OTP_PEPPER")
+        .ok()
+        .and_then(|encoded| oi_api::email_delivery::decode_pepper(&encoded));
+    let app = match (configured_mailer, configured_pepper) {
+        (Some(mailer), Some(pepper)) => {
+            application_with_identity(pool, Arc::new(mailer), Arc::from(pepper))
+        }
+        (None, None) => application(pool),
+        _ => return Err(std::io::Error::other("incomplete identity service configuration").into()),
+    };
+    let listener = TcpListener::bind("0.0.0.0:8080").await?;
+    tracing::info!("OI API listening on {}", listener.local_addr()?);
+    axum::serve(listener, app).await?;
+    Ok(())
+}

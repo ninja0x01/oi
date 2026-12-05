@@ -1,0 +1,22 @@
+# Visual QA log
+
+## Reference inspection
+- File: `docs/references/welcome page.png` (1920×1080 composite board).
+- Inspected all nine labeled screens: collection welcome/list, friend location map, chats, explore masonry, profile, settings, and main feed.
+- Directly observed characteristics and proposed tokens are recorded separately in `DESIGN_SYSTEM.md`.
+
+## Earlier placeholder review
+- The initial editorial root route was captured in Chrome at 1536×817 desktop and 390×844 mobile emulation.
+- Layout reflowed at the mobile breakpoint and had no device frame. `/favicon.ico` returned 404; added `apps/web/src/app/icon.svg`, rebuilt, and confirmed a clear console after reload.
+- This was not a match against one of the reference app screens; no similarity claim or screenshot artifact was recorded.
+
+## Current collection screens
+- Replaced the placeholder with a responsive collection welcome screen based on the composite board. Its create dialog adds a collection to the in-memory list; the list layout is based on the companion collection exploration screen. It includes photo-inspired card artwork, collection metadata, collaborator labels, compact navigation, and a create-collection dialog.
+- Captured the desktop layout at 1536×817 and mobile welcome/list layouts at 390×844. Compared them qualitatively against the collection screens in the composite reference.
+- Initial comparison found the mobile create control centered in the bottom bar and the welcome page taller than the viewport. Moved the dark create button to the lower right, grouped navigation icons on the left, and reduced the mobile welcome minimum height. The final phone capture fits without a vertical scrollbar.
+- Exercised the create flow in the browser: the welcome action opens the dialog, entering “Summer by the sea” and submitting switches to the collection list, and the close button dismisses the dialog. This state is in-memory and resets on reload.
+- The reference uses travel photography; current art uses CSS illustrations. The top “Collections” heading is also an adaptation for the responsive web screen. These differences remain open for a later visual asset pass. No pixel score is warranted.
+- Current implementation checks: web typecheck/lint and production build pass. Rust checks pass separately (see `TEST_REPORT.md`). Screenshots were visually inspected in the browser but not saved as repository artifacts; browser console logs were not directly captured for this pass.
+
+## Required next visual pass
+Use real local travel imagery or approved image assets to replace the CSS artwork; then repeat desktop/mobile comparisons. Inspect browser console logs, add theme and accessibility checks, and cover additional viewport widths.
