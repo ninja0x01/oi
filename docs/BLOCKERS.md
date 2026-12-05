@@ -10,6 +10,7 @@ Updated 2026-12-05 (Asia/Calcutta).
 | Reverse proxy trust configuration is not defined | Rate limits currently use the direct socket peer and ignore forwarded headers. Behind a reverse proxy, unrelated users may share the proxy's rate budget. | Keep this behavior for direct exposure; before proxy deployment, configure trusted proxy hops and accept forwarded client addresses only from those peers. |
 | Expo compatibility lookup ran offline | Local SDK compatibility check passed, but Expo marks offline validation unreliable. | Re-run compatibility check online when available. |
 | Screenshot artifacts are not persisted | Browser screenshots at desktop/mobile sizes were inspected, but no image files are saved in the repo. | Add a repeatable screenshot capture/visual regression workflow. |
+| In-app browser has no mobile viewport override | The signup page was captured at 1264×704 and 753×660, but a 390px mobile screenshot and responsive visual review could not be performed through the available browser controls. | Use a browser surface with viewport emulation or add a repeatable approved screenshot workflow before closing UI visual QA. |
 | Composite board only, no individual screen sources | Precise source dimensions/assets for nine screens cannot be extracted from separate files. | Use qualitative observations; request separate originals only if a later comparison needs them. |
 
 No user decision is currently required; independent scaffold and implementation work can continue.
