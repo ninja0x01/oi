@@ -2,6 +2,17 @@
 
 Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspection, not inferred outcomes.
 
+## Phase 2 web session milestone
+
+| Check | Result |
+|---|---|
+| Web `npm run typecheck --workspace @oi/web`, `npm run lint --workspace @oi/web`, and `npm run build --workspace @oi/web` | Exit 0 for each. The build generated sign-in, signup, and the dynamic account/session routes. |
+| Rust formatting, build, workspace tests, and Clippy | Exit 0 for `cargo fmt --all -- --check`, `cargo build -p oi-api --offline`, `cargo test --workspace --offline`, and `cargo clippy --workspace --all-targets --offline -- -D warnings`. All 13 unit tests passed. The existing ignored database suite was outside this command. |
+| `node apps/web/tests/session-http.mjs` | Exit 0 against production-mode Next.js at port 3003, Rust bound to loopback port 18084, and disposable PostgreSQL 18 at port 55464. Tested rejection of cross-origin mutations and invalid credentials, cookie flags and scope, no-store account responses, owner profile read, token rotation, and sign-out revocation. The initial launch collided with port 8080. The first HTTP run reached the profile assertion and failed because React inserted a comment between text nodes. Retried on an isolated port and normalized that markup in the assertion. |
+| Browser screenshots and layout correction | Reviewed sign-in at 1280×720 and 390×844. Reviewed signed-out account and signup at 390×844. Moved signup artwork clear of the text and inspected the repeat capture. |
+
+These are milestone checks. The complete Phase 2 acceptance run remains pending. The HTTP test seeded a verified user and did not exercise real email delivery or a browser login form.
+
 ## Phase 2 self-profile API verification (2026-12-05)
 
 | Command / exercise | Result |

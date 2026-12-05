@@ -3,7 +3,7 @@
 Dependency-aware sequence, aligned with `MASTER_PROMPT.md`:
 
 1. **Phase 1 — repository, architecture, design system, infrastructure.** Workspace skeleton, manifests, local services, docs, CI/check scripts, reference analysis. Exit only after manifests/config are validated and visual/design evidence is recorded for any implemented interface.
-2. **Phase 2 — identity, onboarding, profiles, privacy.** See `PHASE_2_PLAN.md` for acceptance gates and slices. Current work is only the tested Rust credential-helper slice; persistence, routes, delivery, sessions, profiles, and clients remain unimplemented.
+2. **Phase 2 — identity, onboarding, profiles, privacy.** See `PHASE_2_PLAN.md` for acceptance gates and slices. Finish implementation in this phase, run the full Phase 2 acceptance checks, and fix failures before starting Phase 3. Apply the same sequence to every following phase.
 3. **Phase 3 — relationships and feed.** Follow/private request policy, posts, reactions/comments, cursor feed, safety controls.
 4. **Phase 4 — search, explore, collections.** Search ACLs, upload pipeline, collaboration permissions and signature experience.
 5. **Phase 5 — messaging/E2EE.** Select audited protocol and independent review before claims; WebSocket durability, idempotency/offline behavior.

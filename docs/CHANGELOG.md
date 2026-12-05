@@ -1,5 +1,11 @@
 # Changelog
 
+## Phase 2 web sessions
+
+- Added web sign-in, a private account summary, session renewal, and sign-out against the existing Rust identity endpoints.
+- Scoped the signup rewrite to registration, verification, and resend. Web session routes validate the request origin and set HttpOnly, Secure cookies.
+- Added a configurable Rust listener address for isolated local tests. Reviewed signup at phone width and moved the decorative artwork clear of text.
+
 ## 2026-12-05 — Phase 2 web signup and verification UI
 - Added a responsive web registration/email verification route connected to the Rust API through a configurable same-origin rewrite.
 - Added loading, validation, network-error, generic outcome messaging, and a rate-limited code resend action without storing browser credentials. Sign-in/session storage and mobile onboarding remain incomplete.

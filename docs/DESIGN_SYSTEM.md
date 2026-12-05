@@ -18,6 +18,7 @@ Inspected the entire `docs/references/welcome page.png` (1920×1080 composite bo
 Obsidian `#101114`; white `#FFFFFF`; cloud `#F5F6F8`; electric blue `#2563EB`; sunset orange `#FF793F`; violet `#8B5CF6`. Semantic light/dark tokens must cover background, surface/elevated surface, primary/secondary text, border, action, success, warning, error, and focus. Exact semantic mapping is a proposed implementation decision, not directly measured from every reference screen.
 
 ## Proposed foundations
+- Sign-in and account settings use cloud backgrounds, a rounded white panel, readable form labels, and the blue primary action. The composite has no authentication screen. These pages extend the settings and collection visual language.
 - Typeface: Inter (fallback system sans); verify licensed/distributed font assets before shipping.
 - Spacing: 4px base rhythm; 8/12/16/24/32/48px common steps.
 - Radius: 12px controls, 18px cards, full pill actions; validate against screenshot renders.

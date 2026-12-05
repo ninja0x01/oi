@@ -58,7 +58,7 @@ export default function SignupPage() {
         body: JSON.stringify({ email, code: String(values.get("code") ?? "").trim() }),
       });
       if (response.status === 202) {
-        setNotice("If the account and code are valid, your email is verified. Sign-in is not connected in this web app yet.");
+        setNotice("If the account and code are valid, your email is verified. You can try signing in.");
       } else if (response.status === 400) {
         setError("Enter the six digit code from your email.");
       } else {
@@ -97,7 +97,7 @@ export default function SignupPage() {
     <main className="auth-page">
       <header className="auth-header">
         <Link className="app-logo" href="/" aria-label="OI home">oi<span>.</span></Link>
-        <p>Already here? <span>Sign in is coming soon</span></p>
+        <Link className="account-link" href="/signin">Sign in</Link>
       </header>
       <div className="auth-layout">
         <section className="auth-story" aria-label="About OI">
@@ -123,7 +123,7 @@ export default function SignupPage() {
             <p className="auth-intro">{step === "register" ? "A calm place to collect the little things." : `We’ll verify ${email} with a short code.`}</p>
 
             {step === "register" ? (
-              <form className="auth-form" onSubmit={submitRegistration}>
+              <form className="auth-form" method="post" onSubmit={submitRegistration}>
                 <label htmlFor="signup-email">Email address</label>
                 <input id="signup-email" name="email" type="email" autoComplete="email" placeholder="you@example.com" maxLength={254} required />
                 <label htmlFor="signup-username">Username</label>
@@ -136,7 +136,7 @@ export default function SignupPage() {
                 <button className="create-button auth-submit" type="submit" disabled={busy}>{busy ? "Creating your space…" : "Create account"}<span aria-hidden="true">→</span></button>
               </form>
             ) : (
-              <form className="auth-form" onSubmit={submitVerification}>
+              <form className="auth-form" method="post" onSubmit={submitVerification}>
                 <label htmlFor="verification-code">Six digit email code</label>
                 <input id="verification-code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} placeholder="000000" required />
                 {error && <p className="auth-message error" role="alert">{error}</p>}

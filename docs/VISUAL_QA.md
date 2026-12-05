@@ -25,3 +25,9 @@
 
 ## Required next visual pass
 Use real local travel imagery or approved image assets to replace the CSS artwork; then repeat desktop/mobile comparisons. Inspect browser console logs, add theme and accessibility checks, and cover additional viewport widths.
+
+## Web sign-in and signup follow-up
+
+- Captured desktop sign-in at 1280×720 and phone sign-in, signed-out account, and signup at 390×844. The authentication pages extend the reference’s pale surfaces, rounded controls, and blue collection action. The account entry borrows the settings screen’s light grouping.
+- The first phone signup screenshot showed the card illustration crossing the intro copy. Narrowed the copy and moved the artwork down and right. The repeat capture showed both text blocks clear of the artwork and the submit button visible. Vertical scrolling remains available.
+- The browser exposed the sign-in heading, linked signup entry, and both field labels in its accessibility tree. The signed-in account and verification states, dark theme, and full accessibility checks remain open. Screenshots were inspected in the browser.

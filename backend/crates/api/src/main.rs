@@ -41,7 +41,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         (None, None, None, None) => application(pool),
         _ => return Err(std::io::Error::other("incomplete identity service configuration").into()),
     };
-    let listener = TcpListener::bind("0.0.0.0:8080").await?;
+    let bind = std::env::var("OI_API_BIND").unwrap_or_else(|_| "0.0.0.0:8080".into());
+    let listener = TcpListener::bind(bind).await?;
     tracing::info!("OI API listening on {}", listener.local_addr()?);
     axum::serve(
         listener,

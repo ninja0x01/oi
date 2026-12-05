@@ -1,5 +1,7 @@
 # OI security baseline
 
+Web session endpoints require the expected request origin for login, refresh, and logout. They use host-only HttpOnly cookies with Secure and SameSite Strict flags. The web server forwards credentials only to the configured Rust API on the session paths. Production needs an explicit web origin and trusted proxy handling for per-client rate limits. Web Locks coordinate supported browser tabs during renewal and sign-out.
+
 Security requirements are specified in [`THREAT_MODEL.md`](THREAT_MODEL.md) and `MASTER_PROMPT.md`. This baseline is policy and architecture intent, not evidence of implementation or certification.
 
 - Treat every client, identifier, request body, uploaded file, WebSocket event, queue message, cache entry, and third-party callback as untrusted.

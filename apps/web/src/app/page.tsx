@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 
 type Collection = { name: string; date: string; memories: number; palette: string; initials: string };
 
@@ -27,7 +28,7 @@ export default function HomePage() {
         <div className="header-actions">
           <button className="icon-button search-button" type="button" aria-label="Search collections">⌕</button>
           <button className="icon-button filter-button" type="button" aria-label="Filter collections">☷</button>
-          <button className="profile-chip" type="button" aria-label="Open your profile">J</button>
+          <Link className="profile-chip" href="/account" aria-label="Open your account">J</Link>
         </div>
       </header>
 
