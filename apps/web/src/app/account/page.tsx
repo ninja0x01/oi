@@ -50,7 +50,12 @@ export default async function AccountPage() {
         ) : (
           <p>Continue your session or sign in to view your account.</p>
         )}
-        {account && account !== "unavailable" && <Link className="account-link device-link" href="/account/devices">Manage active devices</Link>}
+        {account && account !== "unavailable" && (
+          <div className="account-controls device-link">
+            <Link className="account-link" href="/account/devices">Manage active devices</Link>
+            <Link className="account-link" href="/account/blocks">Blocked accounts</Link>
+          </div>
+        )}
         <SessionControls signedIn={account !== null} />
       </section>
     </main>

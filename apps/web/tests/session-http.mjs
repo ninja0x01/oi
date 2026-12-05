@@ -109,6 +109,27 @@ if (otherEmail || otherPassword) {
   assert.ok(listed.every((device) => device.session_id !== strangerId));
   assert.equal((await revokeDevice(strangerId, initial.access)).status, 404);
   assert.equal((await devices(stranger.access)).status, 200);
+  const otherUsername = process.env.OI_TEST_OTHER_USERNAME;
+  if (otherUsername) {
+    assert.equal((await updateProfile({ ...edits, visibility: "public" }, stranger.access)).status, 204);
+    const blockPath = `${origin}/api/web/blocks/${otherUsername}`;
+    const change = (method, cookie, requestOrigin = origin) =>
+      fetch(blockPath, { method, headers: { Origin: requestOrigin, ...(cookie ? { Cookie: cookie } : {}) } });
+    const blockPage = async (cookie) => {
+      const response = await fetch(`${origin}/account/blocks`, { headers: cookie ? { Cookie: cookie } : {} });
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get("Cache-Control"), /no-store/);
+      return (await response.text()).replaceAll("<!-- -->", "");
+    };
+    assert.equal((await change("PUT")).status, 401);
+    assert.equal((await change("PUT", initial.access, "https://unrelated.invalid")).status, 403);
+    assert.equal((await change("PUT", initial.access)).status, 204);
+    assert.ok((await blockPage(initial.access)).includes(`@${otherUsername}`));
+    assert.match(await blockPage(stranger.access), /No visible blocked profiles/);
+    assert.match(await blockPage(), /Continue your session/);
+    assert.equal((await change("DELETE", initial.access)).status, 204);
+    assert.match(await blockPage(initial.access), /No visible blocked profiles/);
+  }
   assert.equal((await post("logout", { cookie: stranger.refresh })).status, 204);
 }
 assert.equal((await revokeDevice(other.session_id)).status, 401);

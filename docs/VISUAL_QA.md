@@ -1,5 +1,10 @@
 # Visual QA log
 
+## Web blocked account settings
+
+- Captured the populated settings page at 1280×720 and 390×844. The composite board's settings screen shows grouped rows on a light surface. The web adaptation uses a grouped block list, the supplied OI logo, and the brand's cobalt actions. The board has no dedicated block screen.
+- Initially the username field kept a red browser validation border after the successful request cleared it. Confirmed both final screenshots show a neutral border after success, and an empty submission still announces an error. The phone capture fits without horizontal overflow. Unblocking removed the row and the empty list persisted after reload.
+
 ## Web password recovery
 
 - Reviewed reset request and code entry at 1280×720 and 390×844. The forms extend the supplied authentication reference with the same warm paper, cobalt primary action, centered type, and animated OI mark.

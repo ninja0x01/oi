@@ -45,7 +45,8 @@ function isWebOrigin(url: URL) {
 
 type ApiPath = "auth/login" | "auth/logout" | "auth/refresh" | "me/profile"
   | "auth/sessions" | `auth/sessions/${string}`
-  | "auth/password-reset" | "auth/password-reset/confirm";
+  | "auth/password-reset" | "auth/password-reset/confirm"
+  | "me/blocks" | `me/blocks?after=${string}` | `me/blocks/${string}`;
 
 export async function identityRequest(path: ApiPath, init?: RequestInit) {
   const url = new URL(process.env.OI_API_ORIGIN?.trim() || "http://127.0.0.1:8080");

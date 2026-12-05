@@ -39,6 +39,7 @@
 .account-controls>.auth-message{flex-basis:100%}
 .device-card { width: min(560px, calc(100% - 32px)); }
 .device-link { margin-bottom: 10px; }
+.block-form { margin-bottom: 22px; }
 .device-list { display: grid; margin: 0; padding: 0; list-style: none; }
 .device-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 14px 0; border-top: 1px solid var(--brand-border); }
 .device-list h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; overflow-wrap: anywhere; font-size: 1rem; font-weight: 650; }

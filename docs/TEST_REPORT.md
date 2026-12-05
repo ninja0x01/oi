@@ -1,5 +1,13 @@
 # Test and command evidence
 
+## Phase 2 web blocked account settings
+
+| Check | Result |
+|---|---|
+| `npm run build --workspace @oi/web`, `npm run typecheck --workspace @oi/web`, `npm run lint --workspace @oi/web`, `cargo build -p oi-api --offline`, and `git diff --check` | Exit 0. The web build generated the block settings page and its mutation route. |
+| `node apps/web/tests/session-http.mjs` with `OI_TEST_OTHER_USERNAME` set against production-mode Next.js, Rust, and disposable PostgreSQL 18 | Exit 0. Covered anonymous and cross-origin mutation rejection, successful block and unblock, owner-only list visibility, and `Cache-Control: no-store`. Repeated after the form correction. The disposable stack shut down cleanly. |
+| Browser interaction and screenshots | Confirmed invalid input feedback, block and unblock, the empty list after reload, and sign-out. Reviewed the final layout at 1280×720 and 390×844 after fixing the false error border. |
+
 ## Phase 2 blocked profile listing
 
 Rust workspace tests (13 unit tests), Clippy, formatting, and whitespace checks exited 0. The disposable PostgreSQL identity integration exited 0. It verified anonymous denial, owner-only block listing, private and reciprocal-block filtering, `Cache-Control: no-store`, and a 51-entry fixture split across two pages without duplication.

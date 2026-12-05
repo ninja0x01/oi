@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 2 web block settings
+
+- Added a **Blocked accounts** page to web account settings, with a paginated list, block and unblock by username, and a direct unblock action for visible rows.
+
 ## Phase 2 blocked profile listing
 
 - Added an authenticated list of the caller’s public blocked profiles with cursor pagination. Hidden blocks retain their effect.
