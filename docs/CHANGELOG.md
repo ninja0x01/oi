@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-05 — Phase 2 web signup and verification UI
+- Added a responsive web registration/email verification route connected to the Rust API through a configurable same-origin rewrite.
+- Added loading, validation, network-error, and generic outcome messaging without storing browser credentials. Sign-in/session storage and mobile onboarding remain incomplete.
+
 ## 2026-12-05 — Phase 2 self-profile API
 - Added owner-authenticated profile read/update routes; profiles remain private by default and accept only explicit `private` or `public` visibility.
 - Enforced display name and biography bounds and covered defaults, update, invalid visibility, and revoked-token rejection in PostgreSQL integration.

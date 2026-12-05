@@ -18,5 +18,10 @@
 - The reference uses travel photography; current art uses CSS illustrations. The top “Collections” heading is also an adaptation for the responsive web screen. These differences remain open for a later visual asset pass. No pixel score is warranted.
 - Current implementation checks: web typecheck/lint and production build pass. Rust checks pass separately (see `TEST_REPORT.md`). Screenshots were visually inspected in the browser but not saved as repository artifacts; browser console logs were not directly captured for this pass.
 
+## Signup and verification interface
+- Ran the Next.js dev server and loaded `/signup` in the in-app browser. Inspected final 1264×704 and narrower 753×660 viewport captures: the calm pale green editorial panel, paired form panel, field labels, and primary action are readable; no horizontal overflow was visible, with vertical page scrolling. The h1 wraps over three short lines at the narrower desktop/tablet viewport.
+- This auth screen is an extension of the observed OI palette and rounded editorial language; the reference board has no sign-up screen for direct comparison. Browser viewport controls for a 390px mobile capture were unavailable in this pass, so mobile visual QA remains open. No screenshot file was persisted.
+- Signup and verification UI is wired to the same-origin API rewrite. Browser form submission and real email delivery were not exercised because the API/database/SMTP stack is not running in this UI preview. See `TEST_REPORT.md` for the exact checks and limitations.
+
 ## Required next visual pass
 Use real local travel imagery or approved image assets to replace the CSS artwork; then repeat desktop/mobile comparisons. Inspect browser console logs, add theme and accessibility checks, and cover additional viewport widths.

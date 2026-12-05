@@ -14,6 +14,17 @@ Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspect
 | Disposable PostgreSQL 18: `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` with `DATABASE_URL=postgres://oi@127.0.0.1:55462/postgres?sslmode=disable` | PASS, exit 0; one integration test passed. It covered private default, authenticated self-read, public visibility update, invalid visibility rejection, and revoked-token rejection, alongside existing identity/reset flows. Temporary server stopped and removed. |
 | Self-profile commit and remote refs | PASS, exit 0; commit `6f7cda5eecf4d0c773a2cbb2e72bfad8f4c2a9e4` is verified on `main`, `phase-2/backend`, and `phase-2/security`. `phase-1/ui` and `phase-2/frontend` remain at `eb5d438af4b051e17495f01af734ca8bc185dfd6`. |
 
+## Phase 2 web registration UI (2026-12-05)
+
+| Command / exercise | Result |
+|---|---|
+| `npm run typecheck --workspace @oi/web` | PASS, exit 0. |
+| `npm run lint --workspace @oi/web` | PASS, exit 0. |
+| `npm run build --workspace @oi/web` | PASS, exit 0; `/signup` is generated as a static route. |
+| Initial concurrent `npm run build --workspace @oi/web` while `next dev` was running | FAIL, exit 1; Windows denied a write under `.next/server/app/signup.segments`. Stopped the dev server and reran serially; the subsequent production build above passed. |
+| Local Next.js preview at `http://localhost:3002/signup` | PASS; actual page loaded in the in-app browser. Final 1264×704 screenshot and earlier 753×660 desktop/tablet-sized viewport were visually inspected. The signup form labels, field order, panel proportions, and absence of horizontal overflow were reviewed; the page had vertical scrolling. This screen has no direct reference-board counterpart. |
+| Mobile-sized browser screenshot and live frontend-to-API submission | NOT RUN; this browser surface exposes no viewport override in its available control API, and the API with SMTP/database configuration was not running for this UI pass. Do not treat signup-to-email delivery as end-to-end verified. |
+
 ## Environment discovery
 
 | Command | Result |
