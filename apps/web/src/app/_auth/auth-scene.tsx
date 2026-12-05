@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
+import { brand } from "../../../../../packages/design-tokens/src/tokens";
 import { BrandHome, brandArtwork } from "../_brand/brand-mark";
 import styles from "./auth-scene.module.css";
 
@@ -46,9 +47,8 @@ function ParticleMark() {
 
         const angle = random() * Math.PI * 2;
         const length = 0.7 + random() * (solid ? 3.4 : 2.5);
-        const opacity = solid ? 0.38 + random() * 0.62 : 0.13 + random() * 0.26;
-        const light = solid && random() > 0.31;
-        context.strokeStyle = `rgba(${light ? "237, 236, 232" : "106, 166, 255"}, ${opacity})`;
+        context.globalAlpha = solid ? 0.55 + random() * 0.45 : 0.09 + random() * 0.18;
+        context.strokeStyle = brand.cobalt;
         context.lineWidth = 0.7 + random() * 0.85;
         context.beginPath();
         context.moveTo(x, y);

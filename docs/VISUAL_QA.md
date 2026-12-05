@@ -38,3 +38,9 @@ Use real local travel imagery or approved image assets to replace the CSS artwor
 - Reviewed the first 390×844 capture and moved the welcome copy and actions up to better match the reference. A later desktop capture exposed a small scrollbar on the welcome screen. Reduced the minimum illustration space and recaptured at 1280×720 and 390×844. The final 390×844 welcome fits without scrolling.
 - Captured the final sign-in and signup forms and the collections and account headers at 390×844. Also reviewed desktop signup, the generated browser icon, and the signup layout at 320×640. The narrow layout scrolls vertically without horizontal overflow.
 - Inspected verification and resend against the disposable stack. Real provider delivery was outside this check. The Android export contains the logo asset. A native device or emulator screenshot remains pending. Browser screenshots were inspected in the browser.
+
+## Warm paper palette follow-up
+
+- Compared the rendered welcome screen at 1280×720 and the sign-in and signup forms at 390×844 with the supplied logo. The browser reported exact paper `#EDECE8` and cobalt `#004AAD` for the auth background and primary action. The desktop welcome fits without overflow.
+- The first phone capture showed a subtle field border. Darkened it to `#75849A` and repeated the capture with keyboard focus on the password field. The input border contrasts 3.22:1 against warm paper and 3.61:1 against the field surface.
+- Reviewed the collection welcome, create dialog, newly created local collection, and account entry at 390×844. They carry the same cobalt actions and warm paper surfaces. The native welcome uses the shared tokens and passed TypeScript checking. Native device appearance remains pending.

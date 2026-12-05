@@ -37,6 +37,14 @@ These are milestone checks. The complete Phase 2 acceptance run remains pending.
 | `node apps/web/tests/session-http.mjs` against branded Next.js, Rust, and disposable PostgreSQL | Exit 0. Session, profile reads and updates, rotation, and revocation checks passed. The generated icon responded with HTTP 200 and `image/png`. |
 | Browser with disposable local data | Reviewed resized layouts, signup leading to verification, resend feedback, invalid sign-in feedback, successful sign-in, and sign-out. No live provider email delivery was tested. |
 
+## Warm paper palette follow-up
+
+| Check | Result |
+|---|---|
+| Web production build, web and mobile TypeScript, web ESLint, whitespace check | Exit 0. The production build and both TypeScript checks were repeated after the border adjustment. |
+| Desktop and phone browser preview | Verified the welcome and form colors against the logo, keyboard focus in sign-in, signup navigation, collection creation in local page state, and the account entry. Authentication submission and native device checks were outside this styling pass. |
+| Contrast from token values | Cobalt on paper 6.88:1, white on cobalt 8.13:1, muted text on paper 5.67:1, and final input border on paper 3.22:1. |
+
 ## Phase 2 self-profile API verification (2026-12-05)
 
 | Command / exercise | Result |

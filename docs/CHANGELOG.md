@@ -1,5 +1,10 @@
 # Changelog
 
+## OI palette refinement
+
+- Matched the welcome, sign-in, signup, and verification backgrounds to the logo’s warm paper. Applied its exact cobalt to the auth artwork, headings, and buttons.
+- Matched collection controls, account settings, and the native welcome to the same palette.
+
 ## Phase 2 authentication design
 
 - Redesigned the web welcome, sign-in, signup, and email verification screens around the supplied OI mark, navy surfaces, and pill actions. The UI continues to use the existing email authentication endpoints.

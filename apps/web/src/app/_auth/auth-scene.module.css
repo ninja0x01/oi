@@ -1,9 +1,8 @@
 .screen {
   min-height: 100vh;
   min-height: 100svh;
-  color-scheme: dark;
-  background: var(--brand-navy);
-  color: var(--brand-surface);
+  background: var(--brand-paper);
+  color: var(--brand-ink);
 }
 
 .frame {
@@ -56,6 +55,7 @@
 
 .content h1 {
   margin: 0;
+  color: var(--brand-cobalt);
   font-size: clamp(2rem, 9vw, 2.875rem);
   font-weight: 660;
   letter-spacing: -.06em;
@@ -73,7 +73,7 @@
 .description,
 .footer,
 .hint {
-  color: var(--brand-onNavy);
+  color: var(--brand-muted);
   overflow-wrap: anywhere;
 }
 
@@ -101,7 +101,7 @@
 }
 
 .field label {
-  color: var(--brand-surface);
+  color: var(--brand-ink);
   font-size: .875rem;
   font-weight: 550;
 }
@@ -110,15 +110,15 @@
   width: 100%;
   min-height: 48px;
   padding: 10px 15px;
-  border: 1px solid var(--brand-navyBorder);
+  border: 1px solid var(--brand-controlBorder);
   border-radius: 15px;
-  background: var(--brand-navySurface);
-  color: var(--brand-surface);
+  background: var(--brand-surface);
+  color: var(--brand-ink);
   font: inherit;
 }
 
 .field input::placeholder {
-  color: var(--brand-onNavy);
+  color: var(--brand-muted);
 }
 
 .hint {
@@ -143,17 +143,18 @@
 }
 
 .primary {
-  background: var(--brand-paper);
-  color: var(--brand-navy);
+  background: var(--brand-cobalt);
+  color: var(--brand-onCobalt);
 }
 
 .secondary {
-  background: var(--brand-navyAction);
-  color: var(--brand-surface);
+  border-color: var(--brand-cobalt);
+  background: var(--brand-surface);
+  color: var(--brand-cobalt);
 }
 
-.primary:hover { background: var(--brand-tint); }
-.secondary:hover { background: var(--brand-navyHover); }
+.primary:hover { background: var(--brand-cobaltHover); }
+.secondary:hover { background: var(--brand-tint); }
 .pill:disabled { opacity: .68; cursor: wait; }
 
 .footer {
@@ -178,7 +179,7 @@
   align-items: center;
   border: 0;
   background: transparent;
-  color: var(--brand-surface);
+  color: var(--brand-cobalt);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -187,25 +188,25 @@
 .textButton:disabled { opacity: .65; cursor: wait; }
 
 .screen :is(a, button, input):focus-visible {
-  outline: 2px solid var(--brand-focusOnNavy);
+  outline: 2px solid var(--brand-cobalt);
   outline-offset: 3px;
 }
 
 .message {
   margin: 0;
   padding: 11px 13px;
-  border: 1px solid var(--brand-navyBorder);
+  border: 1px solid var(--brand-border);
   border-radius: 12px;
-  background: var(--brand-navySurface);
-  color: var(--brand-surface);
+  background: var(--brand-tint);
+  color: var(--brand-ink);
   font-size: .875rem;
   line-height: 1.5;
 }
 
 .error {
-  border-color: #754544;
-  background: #261818;
-  color: #ffc4c0;
+  border-color: var(--brand-errorBorder);
+  background: var(--brand-errorSurface);
+  color: var(--brand-errorText);
 }
 
 @media (min-width: 701px) {

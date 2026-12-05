@@ -24,7 +24,8 @@ The supplied `OI.png` shows a cobalt mark on a warm paper background. Its most c
 Obsidian `#101114`; white `#FFFFFF`; cloud `#F5F6F8`; electric blue `#2563EB`; sunset orange `#FF793F`; violet `#8B5CF6`. Semantic light/dark tokens must cover background, surface/elevated surface, primary/secondary text, border, action, success, warning, error, and focus. Exact semantic mapping is a proposed implementation decision, not directly measured from every reference screen.
 
 ## Proposed foundations
-- Collections, account settings, and the native welcome use warm paper and cobalt interface accents. The auth screens keep the reference’s pill hierarchy and use a dark navy surface with a pale primary action. The particle illustration follows the supplied logo’s silhouette. The web headers, favicon, native welcome and Expo icon configuration use the supplied artwork.
+- Warm paper `#EDECE8` is the page background across auth, collections, account settings, and the native welcome. The logo’s cobalt `#004AAD` is used for auth headings, primary actions, focus indicators, and links. Cobalt particles trace the supplied logo’s silhouette. The auth screens preserve the reference’s centered composition and pill buttons. The web headers, browser icon, native welcome, and Expo icon configuration use the supplied artwork.
+- Auth fields use light surfaces with a defined border. Secondary actions use an outline or a pale tint. The collections placeholder illustrations use coordinated blue and sand tones.
 - The welcome screen opens email sign-in or registration. Email entry and verification reuse the same layout with a shorter illustration so inputs fit at phone widths. Phone and Apple sign-in remain Phase 2 provider work.
 - Typeface: Inter (fallback system sans); verify licensed/distributed font assets before shipping.
 - Spacing: 4px base rhythm; 8/12/16/24/32/48px common steps.

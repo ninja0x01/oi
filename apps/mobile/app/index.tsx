@@ -20,6 +20,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: brand.paper, padding: 32 },
   logoFrame: { width: 116, height: 116, overflow: "hidden", backgroundColor: brand.paper },
   logo: { position: "absolute", width: 350, height: 350, left: -117, top: -112 },
-  tagline: { color: brand.ink, fontSize: 16, fontWeight: "600", marginTop: 12, textAlign: "center" },
+  tagline: { color: brand.cobalt, fontSize: 16, fontWeight: "600", marginTop: 12, textAlign: "center" },
   caption: { color: brand.muted, fontSize: 13, marginTop: 10, textAlign: "center" },
 });
