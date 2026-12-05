@@ -1,5 +1,10 @@
 # Visual QA log
 
+## Web profile lookup
+
+- Captured the final result at 1280×720 and 390×844. The composite profile reference uses a centered circular avatar and a compact identity group. The web lookup uses that hierarchy with an initial as the avatar and the supplied OI logo’s warm paper and cobalt palette. The media and social-action areas still require their underlying features.
+- Consecutive lookups initially exposed duplicate form controls. Replaced the client navigation form with a standard GET form and confirmed one input and one submit action on the final screens. Verified keyboard submission, invalid and missing results, and the signed-out state. The phone layout fit without horizontal overflow.
+
 ## Signup age confirmation
 
 - Compared desktop and 390×844 captures with the supplied authentication concept and OI mark. The added checkbox sits above the existing cobalt pill on the warm paper surface. The phone capture shows the heading, form, primary action, and sign-in link without horizontal overflow.

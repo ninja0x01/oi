@@ -1,5 +1,13 @@
 # Test and command evidence
 
+## Phase 2 web profile lookup
+
+| Check | Result |
+|---|---|
+| Web production build, TypeScript, ESLint, and `git diff --check` | Exit 0 on the corrected form. The build generated the dynamic `/profiles` route. Earlier sandboxed builds had Windows EPERM errors in other routes’ generated prerender directories. A build with filesystem escalation passed. |
+| `node apps/web/tests/session-http.mjs` with a second verified user on disposable Next.js, Rust, and PostgreSQL 18 | Exit 0. Checked signed-in public display fields, denied signed-out lookup, identical unavailable states for private and missing profiles, blocks in both directions, unblock restoring visibility, input validation, and no-store responses. Existing session, device, profile edit, and block regressions passed. |
+| Browser screenshots and interaction | Reviewed 1280×720 and 390×844. Corrected duplicate form controls on client-side navigation by switching to a standard GET form. On the final build, consecutive case-normalized, missing, invalid, and successful searches each exposed one search form. Signed-out lookup showed the sign-in prompt. |
+
 ## Phase 2 mobile session draft
 
 | Check | Result |

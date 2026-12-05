@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 2 web profile lookup
+
+- Added **Find a profile** to web account settings. Signed-in users can look up a public profile by exact username. The web page follows Rust’s visibility and block rules.
+
 ## Phase 2 signup age confirmation
 
 - New email registrations require an affirmative 16+ declaration. Rust rejects unconfirmed requests and records the declaration timestamp without collecting a birth date.

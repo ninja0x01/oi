@@ -23,7 +23,7 @@ The Rust API serves its generated identity and profile contract at `GET /openapi
 
 Run `node apps/web/tests/session-http.mjs` against an isolated local stack. Supply `OI_TEST_WEB_ORIGIN` and `OI_TEST_EMAIL`, `OI_TEST_PASSWORD`, and `OI_TEST_USERNAME` for a disposable verified test profile. Supply `OI_TEST_OTHER_EMAIL` and `OI_TEST_OTHER_PASSWORD` for a second verified account to exercise cross-account device authorization. The check creates, rotates, and revokes real test sessions.
 
-Add `OI_TEST_OTHER_USERNAME` to exercise the blocked accounts web settings. That test temporarily sets the second disposable profile to public.
+Add `OI_TEST_OTHER_USERNAME` to exercise signed-in **Find a profile** and the blocked accounts settings. That test changes visibility on disposable profiles and verifies lookup rules in both block directions.
 
 Run `node apps/web/tests/password-reset-http.mjs` against a disposable local stack to verify web recovery. Supply the same web origin, a disposable verified account and its password, a fresh code for that account in `OI_TEST_RESET_CODE`, a replacement in `OI_TEST_NEW_PASSWORD`, and a second verified account in `OI_TEST_OTHER_EMAIL` for the reset request checks. Use only test accounts. The check replaces the first account’s password and revokes its sessions.
 

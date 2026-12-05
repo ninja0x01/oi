@@ -52,6 +52,7 @@ export default async function AccountPage() {
         )}
         {account && account !== "unavailable" && (
           <div className="account-controls device-link">
+            <Link className="account-link" href="/profiles" prefetch={false}>Find a profile</Link>
             <Link className="account-link" href="/account/devices">Manage active devices</Link>
             <Link className="account-link" href="/account/blocks">Blocked accounts</Link>
           </div>

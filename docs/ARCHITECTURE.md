@@ -43,6 +43,8 @@ Signed-in users can look up active, email-verified public profiles at `GET /api/
 
 Web account settings render this list on the server using the access cookie. The form allows block and unblock by username, and visible rows provide a direct unblock action. Web mutations require the configured origin and pass the authenticated request to Rust. The UI acknowledges the request without confirming whether an undiscoverable username exists.
 
+Web profile lookup at `/profiles?username=…` uses the server-side access cookie and the typed Rust API client. It renders username, display name, and biography only after Rust authorizes the read. Missing, private, and blocked profiles receive the same unobtainable result. The page is dynamic and excludes itself from search indexing.
+
 The web password reset accepts same-origin JSON requests and forwards them to the Rust reset endpoints. It returns an empty, noncacheable response for accepted requests and confirmations. The page uses conditional wording because Rust returns the same response for valid and invalid codes. Rust owns challenge delivery, verification, expiry, and session revocation.
 
 PostgreSQL records the first email-verified transition from pending to active in the same transaction that consumes the code. The activation event stores the account ID and timestamp. Existing accounts retain their current state. Historical activation events are unavailable for accounts verified before this migration.

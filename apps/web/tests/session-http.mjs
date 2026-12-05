@@ -49,6 +49,15 @@ async function account(cookie) {
   return html.replaceAll("<!-- -->", "");
 }
 
+async function profilePage(username, cookie) {
+  const url = new URL("/profiles", origin);
+  url.searchParams.set("username", username);
+  const response = await fetch(url, { headers: cookie ? { Cookie: cookie } : {} });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("cache-control"), /no-store/);
+  return (await response.text()).replaceAll("<!-- -->", "");
+}
+
 function readSession(response) {
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("cache-control"), "no-store");
@@ -111,7 +120,23 @@ if (otherEmail || otherPassword) {
   assert.equal((await devices(stranger.access)).status, 200);
   const otherUsername = process.env.OI_TEST_OTHER_USERNAME;
   if (otherUsername) {
-    assert.equal((await updateProfile({ ...edits, visibility: "public" }, stranger.access)).status, 204);
+    const otherProfile = { display_name: "Second QA Profile", biography: "A public test biography.", visibility: "public" };
+    const hiddenText = /No profile is available for that username/;
+    const initiallyPrivate = await profilePage(otherUsername, initial.access);
+    assert.match(initiallyPrivate, hiddenText);
+    assert.ok(!initiallyPrivate.includes(otherProfile.display_name));
+    assert.match(await profilePage("missing.profile.qa", initial.access), hiddenText);
+    assert.match(await profilePage("../blocked", initial.access), /Enter an OI username/);
+
+    assert.equal((await updateProfile(otherProfile, stranger.access)).status, 204);
+    assert.equal((await updateProfile({ ...edits, visibility: "public" }, initial.access)).status, 204);
+    const publicResult = await profilePage(otherUsername.toUpperCase(), initial.access);
+    assert.ok(publicResult.includes(otherProfile.display_name));
+    assert.ok(publicResult.includes(otherProfile.biography));
+    assert.ok(!publicResult.includes(otherEmail));
+    const signedOutResult = await profilePage(otherUsername);
+    assert.match(signedOutResult, /Sign in or continue your session/);
+    assert.ok(!signedOutResult.includes(otherProfile.display_name));
     const blockPath = `${origin}/api/web/blocks/${otherUsername}`;
     const change = (method, cookie, requestOrigin = origin) =>
       fetch(blockPath, { method, headers: { Origin: requestOrigin, ...(cookie ? { Cookie: cookie } : {}) } });
@@ -124,11 +149,20 @@ if (otherEmail || otherPassword) {
     assert.equal((await change("PUT")).status, 401);
     assert.equal((await change("PUT", initial.access, "https://unrelated.invalid")).status, 403);
     assert.equal((await change("PUT", initial.access)).status, 204);
+    const blockedResult = await profilePage(otherUsername, initial.access);
+    assert.match(blockedResult, hiddenText);
+    assert.ok(!blockedResult.includes(otherProfile.display_name));
+    const reverseResult = await profilePage(username, stranger.access);
+    assert.match(reverseResult, hiddenText);
+    assert.ok(!reverseResult.includes(edits.display_name));
     assert.ok((await blockPage(initial.access)).includes(`@${otherUsername}`));
     assert.match(await blockPage(stranger.access), /No visible blocked profiles/);
     assert.match(await blockPage(), /Continue your session/);
     assert.equal((await change("DELETE", initial.access)).status, 204);
     assert.match(await blockPage(initial.access), /No visible blocked profiles/);
+    assert.ok((await profilePage(otherUsername, initial.access)).includes(otherProfile.display_name));
+    assert.equal((await updateProfile(edits, initial.access)).status, 204);
+    console.log("Public profile lookup and block visibility checks passed.");
   }
   assert.equal((await post("logout", { cookie: stranger.refresh })).status, 204);
 }
