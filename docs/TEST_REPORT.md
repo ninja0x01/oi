@@ -1,5 +1,15 @@
 # Test and command evidence
 
+## Phase 3 follow and request APIs
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace --offline`, `cargo fmt --all -- --check`, and `cargo clippy --workspace --all-targets --offline -- -D warnings` | Exit 0. Fourteen Rust unit tests passed, including the updated 22-operation contract test. |
+| `cargo test -p oi-api --test relationships --offline -- --ignored --nocapture` on disposable PostgreSQL 18 | Exit 0. Verified public follows, private approvals, private inbox ownership, duplicate concurrent requests, rejection, cancellation, follower removal, block races, and 51 requests paginated across two pages. |
+| `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` and live loopback API smoke test | Exit 0 on the corrected run. Identity and existing block regressions passed. The app served OpenAPI and rejected unauthenticated request listing with 401. The initial smoke script expected the old 14-path contract and was updated to 18 paths. The disposable database shut down. |
+| TypeScript contract generation, drift check, and API-client, web, and mobile typechecks. `git diff --check` | Exit 0. This slice adds server behavior and generated types, with no interface change to review visually. |
+
+
 ## Phase 2 web profile lookup
 
 | Check | Result |

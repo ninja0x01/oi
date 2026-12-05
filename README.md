@@ -21,6 +21,8 @@ Run the web app and Rust API separately. Set `OI_WEB_ORIGIN` to the exact public
 
 The Rust API serves its generated identity and profile contract at `GET /openapi.json` on the API origin.
 
+Phase 3 starts with bearer-authenticated follow and follow-request APIs. Public follows are accepted immediately. Private requests appear in the recipient’s pending list and require approval. The relationship routes are included in `/openapi.json`.
+
 Run `node apps/web/tests/session-http.mjs` against an isolated local stack. Supply `OI_TEST_WEB_ORIGIN` and `OI_TEST_EMAIL`, `OI_TEST_PASSWORD`, and `OI_TEST_USERNAME` for a disposable verified test profile. Supply `OI_TEST_OTHER_EMAIL` and `OI_TEST_OTHER_PASSWORD` for a second verified account to exercise cross-account device authorization. The check creates, rotates, and revokes real test sessions.
 
 Add `OI_TEST_OTHER_USERNAME` to exercise signed-in **Find a profile** and the blocked accounts settings. That test changes visibility on disposable profiles and verifies lookup rules in both block directions.
@@ -49,6 +51,7 @@ The PostgreSQL integration test is ignored by default and must use a disposable 
 
 ```powershell
 cargo test -p oi-api --test identity_schema --offline -- --ignored
+cargo test -p oi-api --test relationships --offline -- --ignored
 ```
 
 Copy `.env.example` to an untracked `.env` and fill local values before starting Compose. Identity routes require `OI_SMTP_HOST`, `OI_SMTP_USERNAME`, `OI_SMTP_PASSWORD`, `OI_SMTP_FROM`, a randomly generated 32-byte-or-longer hex `OI_OTP_PEPPER`, and separate exactly 32-byte hex `OI_OUTBOX_KEY` and `OI_RATE_LIMIT_KEY` values; `OI_SMTP_PORT` is optional and defaults to 587. IP limits use socket peer addresses grouped to IPv4 /24 and IPv6 /56; forwarded headers are ignored. Never commit `.env` or use real credentials in tests.

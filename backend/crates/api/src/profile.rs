@@ -1,7 +1,7 @@
 //! Profile fields, signed-in visibility, and account blocks.
 
 use serde::Serialize;
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct Profile {
@@ -71,17 +71,51 @@ pub async fn get_public_profile(
 }
 
 pub async fn block_profile(pool: &PgPool, viewer: &str, username: &str) -> Result<(), sqlx::Error> {
+    let mut transaction = pool.begin().await?;
+    let Some(target) = lock_profile_pair(&mut transaction, viewer, username).await? else {
+        return Ok(());
+    };
     sqlx::query(
-        "INSERT INTO profile_blocks (blocker_user_id, blocked_user_id)
-         SELECT $1::uuid, p.user_id FROM profiles p
-         WHERE p.username_normalized = $2 AND p.user_id <> $1::uuid
+        "INSERT INTO profile_blocks (blocker_user_id, blocked_user_id) VALUES ($1::uuid, $2::uuid)
          ON CONFLICT (blocker_user_id, blocked_user_id) DO NOTHING",
     )
     .bind(viewer)
-    .bind(username)
-    .execute(pool)
+    .bind(&target)
+    .execute(&mut *transaction)
     .await?;
-    Ok(())
+    sqlx::query(
+        "DELETE FROM profile_follows
+         WHERE (follower_user_id = $1::uuid AND followed_user_id = $2::uuid)
+            OR (follower_user_id = $2::uuid AND followed_user_id = $1::uuid)",
+    )
+    .bind(viewer)
+    .bind(&target)
+    .execute(&mut *transaction)
+    .await?;
+    transaction.commit().await
+}
+
+/// Lock both profiles in a consistent order before a block, follow, or
+/// approval checks and modifies the relationship. Profile edits use these same rows.
+pub(crate) async fn lock_profile_pair(
+    transaction: &mut Transaction<'_, Postgres>,
+    actor: &str,
+    username: &str,
+) -> Result<Option<String>, sqlx::Error> {
+    let profiles: Vec<String> = sqlx::query_scalar(
+        "SELECT user_id::text FROM profiles
+         WHERE user_id = $1::uuid OR username_normalized = $2
+         ORDER BY user_id FOR UPDATE",
+    )
+    .bind(actor)
+    .bind(username)
+    .fetch_all(&mut **transaction)
+    .await?;
+    Ok(if profiles.len() == 2 {
+        profiles.into_iter().find(|id| id != actor)
+    } else {
+        None
+    })
 }
 
 pub async fn unblock_profile(

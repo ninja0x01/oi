@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 3 follow and request APIs
+
+- Added Rust endpoints for public follows, private follow requests, recipient approval and rejection, cancellation, unfollow, and follower removal.
+- Added a paginated incoming request list. Blocking removes pending and accepted relationships between the two accounts in the same transaction.
+
 ## Phase 2 web profile lookup
 
 - Added **Find a profile** to web account settings. Signed-in users can look up a public profile by exact username. The web page follows Rust’s visibility and block rules.

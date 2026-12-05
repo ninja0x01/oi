@@ -45,6 +45,10 @@ Web account settings render this list on the server using the access cookie. The
 
 Web profile lookup at `/profiles?username=…` uses the server-side access cookie and the typed Rust API client. It renders username, display name, and biography only after Rust authorizes the read. Missing, private, and blocked profiles receive the same unobtainable result. The page is dynamic and excludes itself from search indexing.
 
+### Phase 3 relationship boundary
+
+`profile_follows` stores directional edges and their acceptance timestamp. The bearer-authenticated Rust API supports outgoing follows and cancellations, a recipient-only incoming request list, recipient approval and rejection, and follower removal. Follow, approval, and block creation lock both profile rows in user-ID order. A block removes pending and accepted follows between the two accounts in the same transaction. The OpenAPI contract and generated TypeScript types include these routes. Feed and client authorization still need integration.
+
 The web password reset accepts same-origin JSON requests and forwards them to the Rust reset endpoints. It returns an empty, noncacheable response for accepted requests and confirmations. The page uses conditional wording because Rust returns the same response for valid and invalid codes. Rust owns challenge delivery, verification, expiry, and session revocation.
 
 PostgreSQL records the first email-verified transition from pending to active in the same transaction that consumes the code. The activation event stores the account ID and timestamp. Existing accounts retain their current state. Historical activation events are unavailable for accounts verified before this migration.
