@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { accessCookie, identityRequest, validToken } from "@/lib/web-session";
 import { ProfileEditor, type ProfileFields } from "./profile-editor";
 import { SessionControls } from "./session-controls";
+import { BrandHome } from "../_brand/brand-mark";
 
 type Profile = { username: string; fields: ProfileFields };
 
@@ -32,7 +33,7 @@ export default async function AccountPage() {
   return (
     <main className="auth-page">
       <header className="auth-header">
-        <Link className="app-logo" href="/" aria-label="OI home">oi<span>.</span></Link>
+        <BrandHome />
         <Link className="account-link" href="/">Collections</Link>
       </header>
       <section className="account-card" aria-labelledby="account-title">

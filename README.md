@@ -53,6 +53,7 @@ Copy `.env.example` to an untracked `.env` and fill local values before starting
 - `phase-2/backend` — Rust identity persistence and API work
 - `phase-2/security` — security controls, threat-model changes, and security verification
 - `phase-1/ui` — design system and existing UI/reference alignment
+- `phase-2/ui` — authentication design and shared OI branding
 - `phase-2/frontend` — web/mobile onboarding and client integration
 
 Push verified work to its relevant branch. Merge into `main` after integration checks; do not force-push shared branches.

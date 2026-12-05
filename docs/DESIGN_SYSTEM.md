@@ -14,11 +14,18 @@ Inspected the entire `docs/references/welcome page.png` (1920×1080 composite bo
 - Feed: light, edge-to-edge content card, compact author metadata and action row, story/avatar strip, persistent bottom navigation.
 - Across screens: generous whitespace, rounded media, photography-led hierarchy, restrained borders, native-feeling controls. Device frames in the board are reference presentation and must not be rendered inside the app.
 
+### Authentication reference
+
+The separate, locally supplied `log_in_sign_up.jpeg` shows a near-black screen with a small round mark at the top, a sparse white particle illustration through the middle, and a lower content group. That group uses a large centered heading and two full-width pills, with a white primary action and a charcoal secondary action.
+
+The supplied `OI.png` shows a cobalt mark on a warm paper background. Its most common solid colors are cobalt `#004AAD` and paper `#EDECE8`.
+
 ## Required base tokens from specification
 Obsidian `#101114`; white `#FFFFFF`; cloud `#F5F6F8`; electric blue `#2563EB`; sunset orange `#FF793F`; violet `#8B5CF6`. Semantic light/dark tokens must cover background, surface/elevated surface, primary/secondary text, border, action, success, warning, error, and focus. Exact semantic mapping is a proposed implementation decision, not directly measured from every reference screen.
 
 ## Proposed foundations
-- Sign-in and account settings use cloud backgrounds, a rounded white panel, readable form labels, and the blue primary action. The composite has no authentication screen. These pages extend the settings and collection visual language.
+- Collections, account settings, and the native welcome use warm paper and cobalt interface accents. The auth screens keep the reference’s pill hierarchy and use a dark navy surface with a pale primary action. The particle illustration follows the supplied logo’s silhouette. The web headers, favicon, native welcome and Expo icon configuration use the supplied artwork.
+- The welcome screen opens email sign-in or registration. Email entry and verification reuse the same layout with a shorter illustration so inputs fit at phone widths. Phone and Apple sign-in remain Phase 2 provider work.
 - Typeface: Inter (fallback system sans); verify licensed/distributed font assets before shipping.
 - Spacing: 4px base rhythm; 8/12/16/24/32/48px common steps.
 - Radius: 12px controls, 18px cards, full pill actions; validate against screenshot renders.

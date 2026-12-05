@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 2 authentication design
+
+- Redesigned the web welcome, sign-in, signup, and email verification screens around the supplied OI mark, navy surfaces, and pill actions. The UI continues to use the existing email authentication endpoints.
+- Applied the logo’s cobalt and warm paper colors to collections, account settings, and the native welcome. Added the logo to web headers and the browser icon, and configured it as the Expo app icon.
+
 ## Phase 2 account activation evidence
 
 - Added a transactional audit record for the first email-verified account activation. Records contain the account ID and timestamp. Cargo now rebuilds embedded migrations when the migration directory changes.

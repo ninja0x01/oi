@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
+import { BrandHome } from "./_brand/brand-mark";
 
 type Collection = { name: string; date: string; memories: number; palette: string; initials: string };
 
@@ -24,7 +25,7 @@ export default function HomePage() {
   return (
     <main className="oi-app">
       <header className="app-header">
-        <a className="app-logo" href="#home" aria-label="OI home">oi<span>.</span></a>
+        <BrandHome />
         <div className="header-actions">
           <button className="icon-button search-button" type="button" aria-label="Search collections">⌕</button>
           <button className="icon-button filter-button" type="button" aria-label="Filter collections">☷</button>

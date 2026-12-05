@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AuthScene } from "../_auth/auth-scene";
+import styles from "../_auth/auth-scene.module.css";
 
 export default function SignInPage() {
   const router = useRouter();
+  const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,25 +43,41 @@ export default function SignInPage() {
     }
   }
 
+  if (!showForm) {
+    return (
+      <AuthScene welcome title="Welcome" description="Sign in or create your OI account.">
+        <div className={styles.actions}>
+          <button type="button" className={`${styles.pill} ${styles.primary}`} onClick={() => setShowForm(true)}>
+            Continue with email
+          </button>
+          <Link href="/signup" className={`${styles.pill} ${styles.secondary}`}>Create an account</Link>
+        </div>
+        <p className={styles.footer}>New profiles start private.</p>
+      </AuthScene>
+    );
+  }
+
   return (
-    <main className="auth-page">
-      <header className="auth-header">
-        <Link className="app-logo" href="/" aria-label="OI home">oi<span>.</span></Link>
-        <Link className="account-link" href="/signup">Create an account</Link>
-      </header>
-      <section className="account-card" aria-labelledby="signin-title">
-        <h1 id="signin-title">Sign in to OI</h1>
-        <form className="auth-form" method="post" onSubmit={signIn}>
+    <AuthScene title="Sign in" description="Use the email address on your OI account.">
+      <form className={styles.form} method="post" onSubmit={signIn}>
+        <div className={styles.field}>
           <label htmlFor="signin-email">Email address</label>
-          <input id="signin-email" name="email" type="email" autoComplete="username" maxLength={254} required />
+          <input id="signin-email" name="email" type="email" autoComplete="username" placeholder="you@example.com" maxLength={254} required />
+        </div>
+        <div className={styles.field}>
           <label htmlFor="signin-password">Password</label>
           <input id="signin-password" name="password" type="password" autoComplete="current-password" required />
-          {error && <p className="auth-message error" role="alert">{error}</p>}
-          <button className="create-button auth-submit" disabled={busy} type="submit">
-            {busy ? "Signing in…" : "Sign in"}
-          </button>
-        </form>
-      </section>
-    </main>
+        </div>
+        {error && <p className={`${styles.message} ${styles.error}`} role="alert">{error}</p>}
+        <button className={`${styles.pill} ${styles.primary}`} disabled={busy} type="submit">
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
+      <div className={styles.footer}>
+        <button type="button" className={styles.textButton} disabled={busy} onClick={() => { setError(""); setShowForm(false); }}>
+          Back to welcome
+        </button>
+      </div>
+    </AuthScene>
   );
 }

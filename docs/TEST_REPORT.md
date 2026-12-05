@@ -28,6 +28,15 @@ These are milestone checks. The complete Phase 2 acceptance run remains pending.
 | `cargo test --workspace --offline`, `cargo fmt --all -- --check`, and `cargo clippy --workspace --all-targets --offline -- -D warnings` | Exit 0. All 13 unit tests passed. |
 | `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` with disposable PostgreSQL 18 | Final run exit 0. Covered no event after rejection, one event after verified activation and replay, and the activation timestamp matching email verification. The initial run exited 1 at the existing rate-limit assertion after its time window could roll over. Pinned the window in the test fixture and reran the full integration suite. The disposable database was stopped and removed. |
 
+## Branded web auth and mobile artwork
+
+| Check | Result |
+|---|---|
+| Web production build, TypeScript, ESLint, whitespace check | Exit 0. The build generated the auth pages and PNG `/icon` route. |
+| Mobile TypeScript and `npm exec --workspace @oi/mobile -- expo export --platform android --output-dir ../../backend/target/oi-brand-android` | Exit 0. Metro listed the supplied `OI.png` in the Android bundle. Native installation and the launcher icon on a device remain unverified. |
+| `node apps/web/tests/session-http.mjs` against branded Next.js, Rust, and disposable PostgreSQL | Exit 0. Session, profile reads and updates, rotation, and revocation checks passed. The generated icon responded with HTTP 200 and `image/png`. |
+| Browser with disposable local data | Reviewed resized layouts, signup leading to verification, resend feedback, invalid sign-in feedback, successful sign-in, and sign-out. No live provider email delivery was tested. |
+
 ## Phase 2 self-profile API verification (2026-12-05)
 
 | Command / exercise | Result |

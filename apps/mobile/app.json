@@ -4,6 +4,8 @@
     "slug": "oi",
     "scheme": "oi",
     "version": "0.1.0",
+    "icon": "../../docs/references/OI.png",
+    "backgroundColor": "#EDECE8",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
