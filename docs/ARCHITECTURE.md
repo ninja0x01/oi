@@ -39,6 +39,8 @@ Web profile editing accepts an authenticated same-origin JSON request. The bridg
 
 Signed-in users can look up active, email-verified public profiles at `GET /api/v1/profiles/{username}`. The response contains only username, display name, and biography. Missing, inactive, private, and blocked profiles return 404. Authenticated `PUT` and `DELETE /api/v1/me/blocks/{username}` create and remove only the caller’s directional block. Either direction hides both profiles from each other during lookup. Requests for valid usernames return a generic 204 even if the target is absent. Blocks are stored by account IDs and follow the account deletion lifecycle.
 
+`GET /api/v1/me/blocks` lists the caller’s outgoing blocks for active, verified public profiles without a reciprocal block. It returns up to 50 usernames and an optional `next_after` cursor for the next request. This prevents the list from revealing whether a private, missing, or reciprocal-blocked account exists. Hidden blocks remain in effect and can be removed by exact username through the existing delete endpoint.
+
 The web password reset accepts same-origin JSON requests and forwards them to the Rust reset endpoints. It returns an empty, noncacheable response for accepted requests and confirmations. The page uses conditional wording because Rust returns the same response for valid and invalid codes. Rust owns challenge delivery, verification, expiry, and session revocation.
 
 PostgreSQL records the first email-verified transition from pending to active in the same transaction that consumes the code. The activation event stores the account ID and timestamp. Existing accounts retain their current state. Historical activation events are unavailable for accounts verified before this migration.

@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, DefaultBodyLimit, Path, State},
+    extract::{ConnectInfo, DefaultBodyLimit, Path, Query, State},
     http::{
         HeaderMap, HeaderValue, Request, StatusCode,
         header::{AUTHORIZATION, CACHE_CONTROL},
@@ -99,6 +99,7 @@ fn application_with_state(state: AppState) -> Router {
             get(get_own_profile).put(update_own_profile),
         )
         .route("/api/v1/profiles/{username}", get(get_public_profile))
+        .route("/api/v1/me/blocks", get(list_blocks))
         .route(
             "/api/v1/me/blocks/{username}",
             put(block_profile).delete(unblock_profile),
@@ -489,6 +490,44 @@ async fn get_public_profile(
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .map(Json)
         .ok_or(StatusCode::NOT_FOUND)
+}
+
+#[derive(Deserialize)]
+struct BlockPageQuery {
+    after: Option<String>,
+}
+
+#[derive(Serialize)]
+struct BlockPage {
+    usernames: Vec<String>,
+    next_after: Option<String>,
+}
+
+async fn list_blocks(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<BlockPageQuery>,
+) -> Result<Json<BlockPage>, StatusCode> {
+    let owner = profile_actor(&state, &headers).await?;
+    let after = query
+        .after
+        .map(|value| identity::normalize_username(&value))
+        .transpose()
+        .map_err(|_| StatusCode::BAD_REQUEST)?
+        .unwrap_or_default();
+    let mut usernames = profile::list_visible_blocks(&state.pool, &owner, &after)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    let next_after = if usernames.len() > profile::BLOCK_PAGE_SIZE {
+        usernames.truncate(profile::BLOCK_PAGE_SIZE);
+        usernames.last().cloned()
+    } else {
+        None
+    };
+    Ok(Json(BlockPage {
+        usernames,
+        next_after,
+    }))
 }
 
 async fn block_profile(

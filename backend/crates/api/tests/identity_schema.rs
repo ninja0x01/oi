@@ -1108,6 +1108,20 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
 
     let block_viewer = "/api/v1/me/blocks/public.viewer";
     let block_owner = "/api/v1/me/blocks/api.person";
+    let block_list = "/api/v1/me/blocks";
+    let block_page = |response: axum::response::Response| async move {
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        let bytes = to_bytes(response.into_body(), 4096).await.unwrap();
+        serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()
+    };
+    assert_eq!(
+        call_profile("GET", block_list, None)
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
     assert_eq!(
         call_profile("PUT", block_viewer, None)
             .await
@@ -1124,6 +1138,54 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
             StatusCode::NO_CONTENT
         );
     }
+    let own_blocks = block_page(
+        call_profile("GET", block_list, Some(profile_access))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        own_blocks,
+        serde_json::json!({"usernames":["public.viewer"],"next_after":null})
+    );
+    let incoming_only = block_page(
+        call_profile("GET", block_list, Some(&viewer_access))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(incoming_only["usernames"], serde_json::json!([]));
+    sqlx::query("UPDATE profiles SET visibility = 'private' WHERE user_id = $1::uuid")
+        .bind(&viewer_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let private_block = block_page(
+        call_profile("GET", block_list, Some(profile_access))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(private_block["usernames"], serde_json::json!([]));
+    sqlx::query("UPDATE profiles SET visibility = 'public' WHERE user_id = $1::uuid")
+        .bind(&viewer_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        call_profile("PUT", block_owner, Some(&viewer_access))
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    let reciprocal = block_page(
+        call_profile("GET", block_list, Some(profile_access))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(reciprocal["usernames"], serde_json::json!([]));
     assert_eq!(
         call_profile("GET", viewer_public_path, Some(profile_access))
             .await
@@ -1187,6 +1249,42 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         .unwrap()
         .status(),
         StatusCode::NOT_FOUND
+    );
+    sqlx::query(
+        "WITH users AS (
+            INSERT INTO app_users (email_normalized, password_hash, account_status, email_verified_at)
+            SELECT 'qapage' || lpad(i::text, 2, '0') || '@example.test',
+                   (SELECT password_hash FROM app_users WHERE id = $1::uuid), 'active', now()
+            FROM generate_series(1, 51) AS i RETURNING id, email_normalized
+         ), public_profiles AS (
+            INSERT INTO profiles (user_id, username_normalized, visibility)
+            SELECT id, split_part(email_normalized, '@', 1), 'public' FROM users RETURNING user_id
+         )
+         INSERT INTO profile_blocks (blocker_user_id, blocked_user_id)
+         SELECT (SELECT user_id FROM profiles WHERE username_normalized = 'api.person'), user_id
+         FROM public_profiles",
+    ).bind(&viewer_id).execute(&pool).await.unwrap();
+    let first_page = block_page(
+        call_profile("GET", block_list, Some(profile_access))
+            .await
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(first_page["usernames"].as_array().unwrap().len(), 50);
+    assert_eq!(first_page["next_after"], "qapage50");
+    let last_page = block_page(
+        call_profile(
+            "GET",
+            "/api/v1/me/blocks?after=qapage50",
+            Some(profile_access),
+        )
+        .await
+        .unwrap(),
+    )
+    .await;
+    assert_eq!(
+        last_page,
+        serde_json::json!({"usernames":["qapage51"],"next_after":null})
     );
     sqlx::query("UPDATE app_users SET account_status = 'suspended' WHERE id = $1::uuid")
         .bind(&viewer_id)

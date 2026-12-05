@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 2 blocked profile listing
+
+- Added an authenticated list of the caller’s public blocked profiles with cursor pagination. Hidden blocks retain their effect.
+
 ## Phase 2 profile privacy
 
 - Added signed-in lookup for active public profiles. The API limits the response to display fields.

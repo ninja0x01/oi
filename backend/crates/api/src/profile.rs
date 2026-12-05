@@ -19,6 +19,35 @@ pub struct PublicProfile {
     pub biography: String,
 }
 
+pub const BLOCK_PAGE_SIZE: usize = 50;
+
+pub async fn list_visible_blocks(
+    pool: &PgPool,
+    owner: &str,
+    after: &str,
+) -> Result<Vec<String>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT p.username_normalized
+         FROM profile_blocks b
+         JOIN profiles p ON p.user_id = b.blocked_user_id
+         JOIN app_users u ON u.id = b.blocked_user_id
+         WHERE b.blocker_user_id = $1::uuid AND p.username_normalized > $2
+           AND p.visibility = 'public' AND u.account_status = 'active'
+           AND u.email_verified_at IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM profile_blocks reverse
+               WHERE reverse.blocker_user_id = b.blocked_user_id
+                 AND reverse.blocked_user_id = b.blocker_user_id
+           )
+         ORDER BY p.username_normalized LIMIT $3",
+    )
+    .bind(owner)
+    .bind(after)
+    .bind((BLOCK_PAGE_SIZE + 1) as i64)
+    .fetch_all(pool)
+    .await
+}
+
 pub async fn get_public_profile(
     pool: &PgPool,
     viewer: &str,

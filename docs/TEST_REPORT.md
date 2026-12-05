@@ -1,5 +1,9 @@
 # Test and command evidence
 
+## Phase 2 blocked profile listing
+
+Rust workspace tests (13 unit tests), Clippy, formatting, and whitespace checks exited 0. The disposable PostgreSQL identity integration exited 0. It verified anonymous denial, owner-only block listing, private and reciprocal-block filtering, `Cache-Control: no-store`, and a 51-entry fixture split across two pages without duplication.
+
 ## Phase 2 profile visibility and blocks
 
 | Check | Result |
