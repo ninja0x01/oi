@@ -21,6 +21,8 @@ Run the web app and Rust API separately. Set `OI_WEB_ORIGIN` to the exact public
 
 Run `node apps/web/tests/session-http.mjs` against an isolated local stack. Supply `OI_TEST_WEB_ORIGIN` and `OI_TEST_EMAIL`, `OI_TEST_PASSWORD`, and `OI_TEST_USERNAME` for a disposable verified test profile. Supply `OI_TEST_OTHER_EMAIL` and `OI_TEST_OTHER_PASSWORD` for a second verified account to exercise cross-account device authorization. The check creates, rotates, and revokes real test sessions.
 
+Run `node apps/web/tests/password-reset-http.mjs` against a disposable local stack to verify web recovery. Supply the same web origin, a disposable verified account and its password, a fresh code for that account in `OI_TEST_RESET_CODE`, a replacement in `OI_TEST_NEW_PASSWORD`, and a second verified account in `OI_TEST_OTHER_EMAIL` for the reset request checks. Use only test accounts. The check replaces the first account’s password and revokes its sessions.
+
 From the repository root:
 
 ```powershell

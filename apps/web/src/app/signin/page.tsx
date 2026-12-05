@@ -74,6 +74,7 @@ export default function SignInPage() {
         </button>
       </form>
       <div className={styles.footer}>
+        <Link className={styles.textButton} href="/password-reset">Forgot password?</Link>
         <button type="button" className={styles.textButton} disabled={busy} onClick={() => { setError(""); setShowForm(false); }}>
           Back to welcome
         </button>

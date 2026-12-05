@@ -1,5 +1,13 @@
 # Test and command evidence
 
+## Phase 2 web password recovery
+
+| Check | Result |
+|---|---|
+| `npm run build --workspace @oi/web`, `npm run typecheck --workspace @oi/web`, `npm run lint --workspace @oi/web`, and `git diff --check` | Exit 0. The build generated the recovery page and same-origin route. |
+| `node apps/web/tests/password-reset-http.mjs` against production-mode Next.js, Rust, and disposable PostgreSQL 18 | Exit 0. A disposable account had a freshly seeded challenge, and a separate account exercised the reset request. Checked identical accepted responses for known and unknown requests, bad and valid codes, and replay. Checked cross-origin denial, password validation, old session revocation, old password rejection, and new password sign-in. Live SMTP delivery was outside this run. |
+| Browser interaction and screenshots | Opened recovery from sign-in. Inspected request and code entry at 1280×720 and 390×844. Submitting a disposable address reached code entry, and requesting a new code returned to the email form with the address retained. Password replacement was verified through HTTP. |
+
 ## Phase 2 particle animation and device management
 
 | Check | Result |

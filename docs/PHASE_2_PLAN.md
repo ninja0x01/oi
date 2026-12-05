@@ -23,7 +23,7 @@ Finish Phase 2 implementation, run the full acceptance checks, and record the re
 4. **Login and sessions (partial):** generic credential errors, credential-stuffing limits, opaque access/refresh issuance, hashed token storage, rotation/reuse revocation, logout, and authenticated session/device list/revoke. The web app uses HttpOnly cookies and lets people sign out other sessions from their account settings. Mobile credential storage and end-to-end onboarding integration remain.
 5. **Recovery and MFA groundwork (partial):** password reset uses a one-time, expiring, attempt-limited HMAC-digested email code, a generic response path, and session revocation. Account recovery tokens, broader audit events, MFA, and passkeys through maintained protocol libraries remain.
 6. **Profile/privacy APIs (partial):** owner-authenticated self-profile read/update and private-by-default profile visibility are implemented with length/enum checks and PostgreSQL integration coverage. Public profile reads with resource-level ACLs, follow-request policy, block/mute/restrict controls, login history remain.
-7. **Onboarding clients (partial):** web registration, email verification, resend, sign-in, session renewal, sign-out, profile settings, and active devices use the Rust API. Recovery screens, mobile identity flows, age-appropriate defaults, interests, and permission onboarding remain open.
+7. **Onboarding clients (partial):** web registration, email verification, resend, sign-in, session renewal, sign-out, profile settings, active devices, and email password reset use the Rust API. Recovery beyond password reset, mobile identity flows, age-appropriate defaults, interests, and permission onboarding remain open.
 
 ## Phase exit evidence still required
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 2 web password reset
+
+- Added **Forgot password?** to sign-in and connected the email request and code entry screens to the Rust password reset endpoints.
+- Kept the response generic and verified password replacement and session revocation through the web API with disposable credentials.
+
 ## Phase 2 logo motion and devices
 
 - Animate the auth particles assembling into the OI logo. Honor reduced-motion settings.

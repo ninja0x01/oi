@@ -1,5 +1,10 @@
 # Visual QA log
 
+## Web password recovery
+
+- Reviewed reset request and code entry at 1280×720 and 390×844. The forms extend the supplied authentication reference with the same warm paper, cobalt primary action, centered type, and animated OI mark.
+- Checked visible input labels, no horizontal overflow on the phone request form, and the retry action retaining the entered email and focusing the request heading. The final credential submission was checked in the HTTP integration.
+
 ## Particle assembly and active devices
 
 - Reloaded signup and captured the logo starting as scattered cobalt particles and settling into the supplied OI mark. Checked the settled layout at phone width against the auth composition. Motion runs once before the artwork becomes still.
