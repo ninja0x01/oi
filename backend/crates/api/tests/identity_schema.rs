@@ -1,5 +1,6 @@
 use axum::{
     body::{Body, to_bytes},
+    extract::ConnectInfo,
     http::{Request, StatusCode},
 };
 use oi_api::{
@@ -10,6 +11,7 @@ use oi_api::{
 use sqlx::PgPool;
 use std::{
     future::Future,
+    net::SocketAddr,
     pin::Pin,
     sync::{Arc, Mutex},
 };
@@ -344,9 +346,9 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
     let mailer = CaptureMailer::default();
     let api = application_with_identity(
         pool.clone(),
-        Arc::new(mailer.clone()),
         Arc::<[u8]>::from(pepper.to_vec()),
         Arc::<[u8]>::from(vec![42_u8; 32]),
+        Arc::<[u8]>::from(vec![43_u8; 32]),
     );
     let register_response = api
         .clone()
@@ -355,6 +357,7 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
                 .method("POST")
                 .uri("/api/v1/auth/register")
                 .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
                 .body(Body::from(
                     serde_json::to_vec(&serde_json::json!({
                         "email": "ApiPerson@Example.com",
@@ -401,6 +404,7 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
                 .method("POST")
                 .uri("/api/v1/auth/verification/resend")
                 .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
                 .body(Body::from(
                     serde_json::to_vec(&serde_json::json!({ "email": delivery_email })).unwrap(),
                 ))
@@ -432,6 +436,7 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
                 .method("POST")
                 .uri("/api/v1/auth/verification/resend")
                 .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
                 .body(Body::from(
                     serde_json::to_vec(&serde_json::json!({ "email": delivery_email })).unwrap(),
                 ))
@@ -456,6 +461,7 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
                 .method("POST")
                 .uri("/api/v1/auth/verify-email")
                 .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
                 .body(Body::from(
                     serde_json::to_vec(&serde_json::json!({
                         "email": delivery_email,
@@ -474,12 +480,54 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
     let verify_text = String::from_utf8(verify_body.to_vec()).unwrap();
     assert!(!verify_text.contains(delivery_code));
 
+    for _ in 0..19 {
+        let limited_request = Request::builder()
+            .method("POST")
+            .uri("/api/v1/auth/verify-email")
+            .header("content-type", "application/json")
+            .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+            .body(Body::from(
+                serde_json::to_vec(&serde_json::json!({
+                    "email": "unknown@example.com",
+                    "code": "000000"
+                }))
+                .unwrap(),
+            ))
+            .unwrap();
+        let response = api
+            .clone()
+            .oneshot(limited_request)
+            .await
+            .expect("within-limit verification request responds");
+        assert_eq!(response.status(), StatusCode::ACCEPTED);
+    }
+    let over_limit_request = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/verify-email")
+        .header("content-type", "application/json")
+        .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+        .body(Body::from(
+            serde_json::to_vec(&serde_json::json!({
+                "email": "unknown@example.com",
+                "code": "000000"
+            }))
+            .unwrap(),
+        ))
+        .unwrap();
+    let rate_limited = api
+        .clone()
+        .oneshot(over_limit_request)
+        .await
+        .expect("over-limit verification request responds");
+    assert_eq!(rate_limited.status(), StatusCode::TOO_MANY_REQUESTS);
+
     let duplicate_response = api
         .oneshot(
             Request::builder()
                 .method("POST")
                 .uri("/api/v1/auth/register")
                 .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
                 .body(Body::from(
                     serde_json::to_vec(&serde_json::json!({
                         "email": "apiperson@example.com",

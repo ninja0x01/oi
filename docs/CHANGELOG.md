@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-05 — Phase 2 identity IP rate limits
+- Added PostgreSQL fixed-window counters for registration (5/10 min), verification (20/min), and resend (5/min), with HMAC-keyed IPv4 /24 and IPv6 /56 source prefixes and periodic stale-row cleanup.
+- Wired Axum socket peer information into identity routes; forwarded headers are ignored. Over-budget requests receive HTTP 429. Ten unit tests, strict Clippy, and disposable PostgreSQL integration including 429 behavior pass. Proxy-aware source resolution remains a deployment decision.
+
 ## 2026-12-05 — Phase 2 transactional verification outbox
 - Added a separate 32-byte XChaCha20-Poly1305 key and encrypted verification-code outbox written atomically with account/challenge creation and resend.
 - Added a worker with row claiming, lease recovery, bounded exponential retries, generic failure codes, and ciphertext erasure on delivery, terminal failure, or challenge replacement.

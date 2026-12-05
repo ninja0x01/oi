@@ -44,6 +44,11 @@ Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspect
 | Phase 2 outbox `cargo test --workspace --offline` | PASS, exit 0; nine unit tests pass. The DB integration is ignored by default. |
 | Phase 2 outbox `cargo clippy --workspace --all-targets --offline -- -D warnings` | PASS, exit 0. An initial Clippy run found a constant-size chunking lint; implementation was corrected and rerun. |
 | Phase 2 outbox `cargo test -p oi-api --test identity_schema --offline -- --ignored` | PASS, exit 0 against a fresh disposable PostgreSQL 18 cluster. Validated encrypted outbox persistence, challenge replacement cleanup, fake-mailer worker delivery, routes, and existing identity invariants. An initial run exposed test-fixture queue ordering; fixture cleanup was corrected and the rerun passed. Cluster stopped and removed. No external SMTP delivery was attempted. |
+| Phase 2 IP limiter `cargo fmt --all -- --check` | PASS, exit 0. |
+| Phase 2 IP limiter `cargo check --workspace --offline` | PASS, exit 0. |
+| Phase 2 IP limiter `cargo test --workspace --offline` | PASS, exit 0; ten unit tests pass, including keyed/prefix address-digest tests. |
+| Phase 2 IP limiter `cargo clippy --workspace --all-targets --offline -- -D warnings` | PASS, exit 0 after correcting one lint. |
+| Phase 2 IP limiter `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` | PASS, exit 0 against a fresh disposable PostgreSQL 18 cluster; migration applied and the 21st verification request from the same peer prefix received HTTP 429. Existing identity and outbox integration assertions pass. Cluster stopped and removed. |
 | `rustup component add rustfmt clippy` | PASS, exit 0. |
 | `docker info --format '{{.ServerVersion}}'` | BLOCKED, exit 1: Docker CLI cannot connect to Docker Desktop Linux engine named pipe (daemon unavailable). |
 | `git diff --cached --check` | PASS, exit 0; staged whitespace checks clear. |

@@ -41,7 +41,7 @@ The PostgreSQL integration test is ignored by default and must use a disposable 
 cargo test -p oi-api --test identity_schema --offline -- --ignored
 ```
 
-Copy `.env.example` to an untracked `.env` and fill local values before starting Compose. Identity routes require `OI_SMTP_HOST`, `OI_SMTP_USERNAME`, `OI_SMTP_PASSWORD`, `OI_SMTP_FROM`, a randomly generated 32-byte-or-longer hex `OI_OTP_PEPPER`, and a separate exactly 32-byte hex `OI_OUTBOX_KEY`; `OI_SMTP_PORT` is optional and defaults to 587. Never commit `.env` or use real credentials in tests.
+Copy `.env.example` to an untracked `.env` and fill local values before starting Compose. Identity routes require `OI_SMTP_HOST`, `OI_SMTP_USERNAME`, `OI_SMTP_PASSWORD`, `OI_SMTP_FROM`, a randomly generated 32-byte-or-longer hex `OI_OTP_PEPPER`, and separate exactly 32-byte hex `OI_OUTBOX_KEY` and `OI_RATE_LIMIT_KEY` values; `OI_SMTP_PORT` is optional and defaults to 587. IP limits use socket peer addresses grouped to IPv4 /24 and IPv6 /56; forwarded headers are ignored. Never commit `.env` or use real credentials in tests.
 
 ## Branch map
 

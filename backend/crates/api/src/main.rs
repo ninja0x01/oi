@@ -23,17 +23,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let configured_outbox_key = std::env::var("OI_OUTBOX_KEY")
         .ok()
         .and_then(|encoded| oi_api::email_outbox::decode_outbox_key(&encoded));
-    let app = match (configured_mailer, configured_pepper, configured_outbox_key) {
-        (Some(mailer), Some(pepper), Some(key)) => {
+    let configured_rate_limit_key = std::env::var("OI_RATE_LIMIT_KEY")
+        .ok()
+        .and_then(|encoded| oi_api::rate_limit::decode_rate_limit_key(&encoded));
+    let app = match (
+        configured_mailer,
+        configured_pepper,
+        configured_outbox_key,
+        configured_rate_limit_key,
+    ) {
+        (Some(mailer), Some(pepper), Some(key), Some(rate_key)) => {
             let mailer = Arc::new(mailer);
             tokio::spawn(oi_api::email_outbox::run(pool.clone(), mailer.clone(), key));
-            application_with_identity(pool, mailer, Arc::from(pepper), Arc::from(key))
+            application_with_identity(pool, Arc::from(pepper), Arc::from(key), Arc::from(rate_key))
         }
-        (None, None, None) => application(pool),
+        (None, None, None, None) => application(pool),
         _ => return Err(std::io::Error::other("incomplete identity service configuration").into()),
     };
     let listener = TcpListener::bind("0.0.0.0:8080").await?;
     tracing::info!("OI API listening on {}", listener.local_addr()?);
-    axum::serve(listener, app).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }

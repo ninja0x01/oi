@@ -2,6 +2,7 @@ pub mod database;
 pub mod email_delivery;
 pub mod email_outbox;
 pub mod identity;
+pub mod rate_limit;
 pub mod registration;
 pub mod verification;
 
@@ -9,12 +10,13 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, State},
+    extract::{ConnectInfo, DefaultBodyLimit, State},
     http::StatusCode,
     routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use std::net::SocketAddr;
 
 use crate::{
     registration::{RegistrationError, create_pending_account},
@@ -26,6 +28,7 @@ struct AppState {
     pool: PgPool,
     otp_pepper: Option<Arc<[u8]>>,
     outbox_key: Option<Arc<[u8]>>,
+    rate_limit_key: Option<Arc<[u8]>>,
 }
 
 #[derive(Serialize)]
@@ -52,19 +55,21 @@ pub fn application(pool: PgPool) -> Router {
         pool,
         otp_pepper: None,
         outbox_key: None,
+        rate_limit_key: None,
     })
 }
 
 pub fn application_with_identity(
     pool: PgPool,
-    _mailer: Arc<dyn crate::email_delivery::VerificationEmailSender>,
     otp_pepper: Arc<[u8]>,
     outbox_key: Arc<[u8]>,
+    rate_limit_key: Arc<[u8]>,
 ) -> Router {
     application_with_state(AppState {
         pool,
         otp_pepper: Some(otp_pepper),
         outbox_key: Some(outbox_key),
+        rate_limit_key: Some(rate_limit_key),
     })
 }
 
@@ -112,6 +117,7 @@ const GENERIC_VERIFICATION_MESSAGE: &str =
 
 async fn register(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     Json(request): Json<RegisterRequest>,
 ) -> (StatusCode, Json<AuthResponse>) {
     let Some(pepper) = state.otp_pepper else {
@@ -120,6 +126,17 @@ async fn register(
     let Some(outbox_key) = state.outbox_key else {
         return service_unavailable();
     };
+    let Some(rate_key) = state.rate_limit_key else {
+        return service_unavailable();
+    };
+    match rate_limit::check(&state.pool, peer.ip(), "register", &rate_key, 5, 600).await {
+        Ok(true) => {}
+        Ok(false) => return too_many_requests(),
+        Err(_) => {
+            tracing::warn!("registration rate limit check failed");
+            return service_unavailable();
+        }
+    }
 
     match create_pending_account(
         &state.pool,
@@ -147,11 +164,23 @@ async fn register(
 
 async fn verify_email(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     Json(request): Json<VerifyEmailRequest>,
 ) -> (StatusCode, Json<AuthResponse>) {
     let Some(pepper) = state.otp_pepper else {
         return service_unavailable();
     };
+    let Some(rate_key) = state.rate_limit_key else {
+        return service_unavailable();
+    };
+    match rate_limit::check(&state.pool, peer.ip(), "verify_email", &rate_key, 20, 60).await {
+        Ok(true) => {}
+        Ok(false) => return too_many_requests(),
+        Err(_) => {
+            tracing::warn!("verification rate limit check failed");
+            return service_unavailable();
+        }
+    }
 
     match verify_email_code(&state.pool, &request.email, &request.code, &pepper).await {
         Ok(_) => generic_response(StatusCode::ACCEPTED, GENERIC_VERIFICATION_MESSAGE),
@@ -164,6 +193,7 @@ async fn verify_email(
 
 async fn resend_verification(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     Json(request): Json<ResendVerificationRequest>,
 ) -> (StatusCode, Json<AuthResponse>) {
     let Some(pepper) = state.otp_pepper else {
@@ -172,6 +202,17 @@ async fn resend_verification(
     let Some(outbox_key) = state.outbox_key else {
         return service_unavailable();
     };
+    let Some(rate_key) = state.rate_limit_key else {
+        return service_unavailable();
+    };
+    match rate_limit::check(&state.pool, peer.ip(), "resend_email", &rate_key, 5, 60).await {
+        Ok(true) => {}
+        Ok(false) => return too_many_requests(),
+        Err(_) => {
+            tracing::warn!("verification resend rate limit check failed");
+            return service_unavailable();
+        }
+    }
 
     match resend_pending_email_challenge(&state.pool, &request.email, &pepper, &outbox_key).await {
         Ok(true) => generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE),
@@ -191,6 +232,13 @@ fn service_unavailable() -> (StatusCode, Json<AuthResponse>) {
     generic_response(
         StatusCode::SERVICE_UNAVAILABLE,
         "Identity service is temporarily unavailable.",
+    )
+}
+
+fn too_many_requests() -> (StatusCode, Json<AuthResponse>) {
+    generic_response(
+        StatusCode::TOO_MANY_REQUESTS,
+        "Please wait before trying again.",
     )
 }
 
