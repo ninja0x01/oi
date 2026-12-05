@@ -24,6 +24,7 @@ Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspect
 | Initial concurrent `npm run build --workspace @oi/web` while `next dev` was running | FAIL, exit 1; Windows denied a write under `.next/server/app/signup.segments`. Stopped the dev server and reran serially; the subsequent production build above passed. |
 | Local Next.js preview at `http://localhost:3002/signup` | PASS; actual page loaded in the in-app browser. Final 1264×704 screenshot and earlier 753×660 desktop/tablet-sized viewport were visually inspected. The signup form labels, field order, panel proportions, and absence of horizontal overflow were reviewed; the page had vertical scrolling. This screen has no direct reference-board counterpart. |
 | Mobile-sized browser screenshot and live frontend-to-API submission | NOT RUN; this browser surface exposes no viewport override in its available control API, and the API with SMTP/database configuration was not running for this UI pass. Do not treat signup-to-email delivery as end-to-end verified. |
+| Signup UI commit and remote refs | PASS, exit 0; commit `27296de85b2201761ccbbc22fd71f1330ac28c99` is verified on `main`, `phase-2/backend`, and `phase-2/frontend`. `phase-2/security` remains at `963c4b6305c4d08fd91e19153a117aacba4b93b5`; `phase-1/ui` remains at `eb5d438af4b051e17495f01af734ca8bc185dfd6`. |
 
 ## Environment discovery
 
