@@ -1,5 +1,6 @@
 pub mod database;
 pub mod email_delivery;
+pub mod email_outbox;
 pub mod identity;
 pub mod registration;
 pub mod verification;
@@ -16,7 +17,6 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use crate::{
-    email_delivery::VerificationEmailSender,
     registration::{RegistrationError, create_pending_account},
     verification::{resend_pending_email_challenge, verify_email_code},
 };
@@ -24,8 +24,8 @@ use crate::{
 #[derive(Clone)]
 struct AppState {
     pool: PgPool,
-    mailer: Option<Arc<dyn VerificationEmailSender>>,
     otp_pepper: Option<Arc<[u8]>>,
+    outbox_key: Option<Arc<[u8]>>,
 }
 
 #[derive(Serialize)]
@@ -50,20 +50,21 @@ async fn readiness(State(state): State<AppState>) -> StatusCode {
 pub fn application(pool: PgPool) -> Router {
     application_with_state(AppState {
         pool,
-        mailer: None,
         otp_pepper: None,
+        outbox_key: None,
     })
 }
 
 pub fn application_with_identity(
     pool: PgPool,
-    mailer: Arc<dyn VerificationEmailSender>,
+    _mailer: Arc<dyn crate::email_delivery::VerificationEmailSender>,
     otp_pepper: Arc<[u8]>,
+    outbox_key: Arc<[u8]>,
 ) -> Router {
     application_with_state(AppState {
         pool,
-        mailer: Some(mailer),
         otp_pepper: Some(otp_pepper),
+        outbox_key: Some(outbox_key),
     })
 }
 
@@ -113,10 +114,10 @@ async fn register(
     State(state): State<AppState>,
     Json(request): Json<RegisterRequest>,
 ) -> (StatusCode, Json<AuthResponse>) {
-    let Some(mailer) = state.mailer else {
+    let Some(pepper) = state.otp_pepper else {
         return service_unavailable();
     };
-    let Some(pepper) = state.otp_pepper else {
+    let Some(outbox_key) = state.outbox_key else {
         return service_unavailable();
     };
 
@@ -126,19 +127,11 @@ async fn register(
         &request.username,
         request.password,
         &pepper,
+        &outbox_key,
     )
     .await
     {
-        Ok(account) => {
-            if mailer
-                .send_verification(&account.email_normalized, &account.email_challenge.code)
-                .await
-                .is_err()
-            {
-                tracing::warn!("verification email delivery failed");
-            }
-            generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE)
-        }
+        Ok(_account) => generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE),
         Err(RegistrationError::Conflict) => {
             generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE)
         }
@@ -173,28 +166,16 @@ async fn resend_verification(
     State(state): State<AppState>,
     Json(request): Json<ResendVerificationRequest>,
 ) -> (StatusCode, Json<AuthResponse>) {
-    let Some(mailer) = state.mailer else {
-        return service_unavailable();
-    };
     let Some(pepper) = state.otp_pepper else {
         return service_unavailable();
     };
+    let Some(outbox_key) = state.outbox_key else {
+        return service_unavailable();
+    };
 
-    match resend_pending_email_challenge(&state.pool, &request.email, &pepper).await {
-        Ok(Some(challenge)) => {
-            let Ok(normalized_email) = crate::identity::normalize_email(&request.email) else {
-                return generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE);
-            };
-            if mailer
-                .send_verification(&normalized_email, &challenge.code)
-                .await
-                .is_err()
-            {
-                tracing::warn!("verification email delivery failed");
-            }
-            generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE)
-        }
-        Ok(None) => generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE),
+    match resend_pending_email_challenge(&state.pool, &request.email, &pepper, &outbox_key).await {
+        Ok(true) => generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE),
+        Ok(false) => generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE),
         Err(_) => {
             tracing::warn!("verification resend service failed");
             service_unavailable()

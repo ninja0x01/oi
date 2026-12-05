@@ -39,6 +39,11 @@ Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspect
 | Phase 2 `cargo clippy --workspace --all-targets --offline -- -D warnings` | PASS, exit 0. |
 | Phase 2 `cargo test -p oi-api --test identity_schema --offline -- --ignored` | PASS, exit 0 against a temporary PostgreSQL 18 cluster; API startup migrations applied and reapplied, unique email/username and private profile default verified, wrong/expired/exhausted/replayed OTPs rejected, valid OTP activated the account, resend cooldown enforced, registration/verification routes exercised with a fake mailer, duplicate registration response matched the generic success response, and `/readyz` returned 200. No external email was sent. Temporary cluster stopped and removed. |
 | Phase 2 SMTP adapter | PASS, compiled through workspace check and Clippy with Lettre 0.11.25. STARTTLS is required by the configured transport. No SMTP server credentials are available, so delivery itself has not been exercised. |
+| Phase 2 outbox `cargo fmt --all -- --check` | PASS, exit 0. |
+| Phase 2 outbox `cargo check --workspace --offline` | PASS, exit 0 after adding the locked `chacha20poly1305` dependency. |
+| Phase 2 outbox `cargo test --workspace --offline` | PASS, exit 0; nine unit tests pass. The DB integration is ignored by default. |
+| Phase 2 outbox `cargo clippy --workspace --all-targets --offline -- -D warnings` | PASS, exit 0. An initial Clippy run found a constant-size chunking lint; implementation was corrected and rerun. |
+| Phase 2 outbox `cargo test -p oi-api --test identity_schema --offline -- --ignored` | PASS, exit 0 against a fresh disposable PostgreSQL 18 cluster. Validated encrypted outbox persistence, challenge replacement cleanup, fake-mailer worker delivery, routes, and existing identity invariants. An initial run exposed test-fixture queue ordering; fixture cleanup was corrected and the rerun passed. Cluster stopped and removed. No external SMTP delivery was attempted. |
 | `rustup component add rustfmt clippy` | PASS, exit 0. |
 | `docker info --format '{{.ServerVersion}}'` | BLOCKED, exit 1: Docker CLI cannot connect to Docker Desktop Linux engine named pipe (daemon unavailable). |
 | `git diff --cached --check` | PASS, exit 0; staged whitespace checks clear. |
@@ -56,4 +61,4 @@ The current root route renders the collection welcome state. Browser checks at d
 
 ## Pending
 
-Phase 2: transactional email outbox and retries, IP-level rate limits, SMTP delivery check, login/recovery/session lifecycle, profile/privacy authorization, onboarding web/mobile clients, and authorization/interaction tests. Infrastructure and project-wide follow-ups: Docker daemon/service health, online Expo dependency validation, security/static checks, direct comparison with individual reference screens, theme/accessibility checks, mobile native build, real local photography assets, and saved screenshot evidence.
+Phase 2: IP-level rate limits, SMTP delivery check, login/recovery/session lifecycle, profile/privacy authorization, onboarding web/mobile clients, and authorization/interaction tests. Infrastructure and project-wide follow-ups: Docker daemon/service health, online Expo dependency validation, security/static checks, direct comparison with individual reference screens, theme/accessibility checks, mobile native build, real local photography assets, and saved screenshot evidence.

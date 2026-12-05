@@ -5,7 +5,7 @@ use axum::{
 use oi_api::{
     application, application_with_identity, database,
     email_delivery::{DeliveryError, VerificationEmailSender},
-    registration, verification,
+    email_outbox, registration, verification,
 };
 use sqlx::PgPool;
 use std::{
@@ -274,12 +274,21 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         "New.Creator",
         "a long and sufficiently private passphrase".to_owned(),
         &pepper,
+        &[42_u8; 32],
     )
     .await
     .expect("registration creates a pending user and challenge atomically");
     assert_eq!(registered.email_normalized, "newperson@example.com");
     assert_eq!(registered.username_normalized, "new.creator");
-    assert_eq!(registered.email_challenge.code.len(), 6);
+    let queued_code: Option<Vec<u8>> = sqlx::query_scalar(
+        "SELECT encrypted_code FROM verification_email_outbox o \
+         JOIN verification_challenges c ON c.id = o.challenge_id WHERE c.user_id = $1::uuid",
+    )
+    .bind(&registered.user_id)
+    .fetch_optional(&pool)
+    .await
+    .expect("transactional email is queued");
+    assert!(queued_code.is_some_and(|value| value.len() > 6));
 
     let registered_state: (String, String) = sqlx::query_as(
         "SELECT u.account_status, p.visibility FROM app_users u \
@@ -300,6 +309,7 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         "another.name",
         "another long and sufficiently private passphrase".to_owned(),
         &pepper,
+        &[42_u8; 32],
     )
     .await;
     assert!(matches!(
@@ -313,6 +323,7 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         "NEW.CREATOR",
         "another long and sufficiently private passphrase".to_owned(),
         &pepper,
+        &[42_u8; 32],
     )
     .await;
     assert!(matches!(
@@ -320,11 +331,22 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         Err(registration::RegistrationError::Conflict)
     ));
 
+    sqlx::query(
+        "DELETE FROM verification_email_outbox o \
+         USING verification_challenges c \
+         WHERE o.challenge_id = c.id AND c.user_id = $1::uuid",
+    )
+    .bind(&registered.user_id)
+    .execute(&pool)
+    .await
+    .expect("unrelated fixture email is cleared before route delivery checks");
+
     let mailer = CaptureMailer::default();
     let api = application_with_identity(
         pool.clone(),
         Arc::new(mailer.clone()),
         Arc::<[u8]>::from(pepper.to_vec()),
+        Arc::<[u8]>::from(vec![42_u8; 32]),
     );
     let register_response = api
         .clone()
@@ -346,6 +368,11 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         .await
         .expect("registration route responds");
     assert_eq!(register_response.status(), StatusCode::ACCEPTED);
+    assert!(
+        email_outbox::process_one(&pool, &mailer, &[42_u8; 32])
+            .await
+            .unwrap()
+    );
     let register_body = to_bytes(register_response.into_body(), 4096)
         .await
         .expect("registration response is bounded");
@@ -382,6 +409,11 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         .await
         .expect("resend route responds");
     assert_eq!(resend_response.status(), StatusCode::ACCEPTED);
+    assert!(
+        email_outbox::process_one(&pool, &mailer, &[42_u8; 32])
+            .await
+            .unwrap()
+    );
     let _ = to_bytes(resend_response.into_body(), 4096)
         .await
         .expect("resend response is bounded");

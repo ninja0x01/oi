@@ -7,15 +7,15 @@
 use sqlx::PgPool;
 
 use crate::{
+    email_outbox::{OutboxError, enqueue_verification_in_transaction},
     identity::{IdentityInputError, hash_password, normalize_email, normalize_username},
-    verification::{NewEmailChallenge, VerificationError, create_email_challenge_in_transaction},
+    verification::{VerificationError, create_email_challenge_in_transaction},
 };
 
 pub struct PendingAccount {
     pub user_id: String,
     pub email_normalized: String,
     pub username_normalized: String,
-    pub email_challenge: NewEmailChallenge,
 }
 
 #[derive(Debug)]
@@ -25,6 +25,7 @@ pub enum RegistrationError {
     Database(sqlx::Error),
     PasswordHashWorker,
     VerificationPepper(IdentityInputError),
+    Outbox(OutboxError),
 }
 
 impl From<sqlx::Error> for RegistrationError {
@@ -50,6 +51,7 @@ pub async fn create_pending_account(
     username: &str,
     password: String,
     otp_pepper: &[u8],
+    outbox_key: &[u8],
 ) -> Result<PendingAccount, RegistrationError> {
     let email_normalized = normalize_email(email).map_err(RegistrationError::InvalidInput)?;
     let username_normalized =
@@ -86,7 +88,16 @@ pub async fn create_pending_account(
                 VerificationError::InvalidPepper(error) => {
                     RegistrationError::VerificationPepper(error)
                 }
+                VerificationError::Outbox(error) => RegistrationError::Outbox(error),
             })?;
+    enqueue_verification_in_transaction(
+        &mut transaction,
+        &email_challenge.id,
+        &email_challenge.code,
+        outbox_key,
+    )
+    .await
+    .map_err(RegistrationError::Outbox)?;
 
     transaction
         .commit()
@@ -97,6 +108,5 @@ pub async fn create_pending_account(
         user_id: inserted_user,
         email_normalized,
         username_normalized,
-        email_challenge,
     })
 }

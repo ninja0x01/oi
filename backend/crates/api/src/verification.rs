@@ -5,6 +5,7 @@
 
 use sqlx::{PgPool, Postgres, Transaction, postgres::PgRow};
 
+use crate::email_outbox::{OutboxError, enqueue_verification_in_transaction};
 use crate::identity::{IdentityInputError, generate_otp, normalize_email, otp_digest, verify_otp};
 
 const CHALLENGE_LIFETIME_MINUTES: i64 = 10;
@@ -22,11 +23,18 @@ pub struct NewEmailChallenge {
 pub enum VerificationError {
     Database(sqlx::Error),
     InvalidPepper(IdentityInputError),
+    Outbox(OutboxError),
 }
 
 impl From<sqlx::Error> for VerificationError {
     fn from(error: sqlx::Error) -> Self {
         Self::Database(error)
+    }
+}
+
+impl From<OutboxError> for VerificationError {
+    fn from(error: OutboxError) -> Self {
+        Self::Outbox(error)
     }
 }
 
@@ -49,9 +57,10 @@ pub async fn resend_pending_email_challenge(
     pool: &PgPool,
     email: &str,
     pepper: &[u8],
-) -> Result<Option<NewEmailChallenge>, VerificationError> {
+    outbox_key: &[u8],
+) -> Result<bool, VerificationError> {
     let Ok(email_normalized) = normalize_email(email) else {
-        return Ok(None);
+        return Ok(false);
     };
     let mut transaction = pool.begin().await?;
     let user_id: Option<String> = sqlx::query_scalar(
@@ -66,7 +75,7 @@ pub async fn resend_pending_email_challenge(
 
     let Some(user_id) = user_id else {
         transaction.commit().await?;
-        return Ok(None);
+        return Ok(false);
     };
 
     let eligible: bool = sqlx::query_scalar(
@@ -82,13 +91,21 @@ pub async fn resend_pending_email_challenge(
 
     if !eligible {
         transaction.commit().await?;
-        return Ok(None);
+        return Ok(false);
     }
 
     let challenge =
         create_email_challenge_in_transaction(&mut transaction, &user_id, pepper).await?;
+    enqueue_verification_in_transaction(
+        &mut transaction,
+        &challenge.id,
+        &challenge.code,
+        outbox_key,
+    )
+    .await
+    .map_err(VerificationError::Outbox)?;
     transaction.commit().await?;
-    Ok(Some(challenge))
+    Ok(true)
 }
 
 pub(crate) async fn create_email_challenge_in_transaction(
@@ -103,6 +120,20 @@ pub(crate) async fn create_email_challenge_in_transaction(
         .fetch_optional(&mut **transaction)
         .await?
         .ok_or(sqlx::Error::RowNotFound)?;
+
+    // A replaced challenge must not remain deliverable with an unusable code.
+    sqlx::query(
+        "UPDATE verification_email_outbox o \
+         SET dead_at = now(), claimed_at = NULL, encrypted_code = NULL, \
+             last_failure_code = 'challenge_replaced' \
+         FROM verification_challenges c \
+         WHERE o.challenge_id = c.id AND c.user_id = $1::uuid \
+           AND c.purpose = 'email_verify' AND c.consumed_at IS NULL \
+           AND o.delivered_at IS NULL AND o.dead_at IS NULL",
+    )
+    .bind(user_id)
+    .execute(&mut **transaction)
+    .await?;
 
     sqlx::query(
         "UPDATE verification_challenges \

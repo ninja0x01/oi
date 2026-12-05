@@ -20,11 +20,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let configured_pepper = std::env::var("OI_OTP_PEPPER")
         .ok()
         .and_then(|encoded| oi_api::email_delivery::decode_pepper(&encoded));
-    let app = match (configured_mailer, configured_pepper) {
-        (Some(mailer), Some(pepper)) => {
-            application_with_identity(pool, Arc::new(mailer), Arc::from(pepper))
+    let configured_outbox_key = std::env::var("OI_OUTBOX_KEY")
+        .ok()
+        .and_then(|encoded| oi_api::email_outbox::decode_outbox_key(&encoded));
+    let app = match (configured_mailer, configured_pepper, configured_outbox_key) {
+        (Some(mailer), Some(pepper), Some(key)) => {
+            let mailer = Arc::new(mailer);
+            tokio::spawn(oi_api::email_outbox::run(pool.clone(), mailer.clone(), key));
+            application_with_identity(pool, mailer, Arc::from(pepper), Arc::from(key))
         }
-        (None, None) => application(pool),
+        (None, None, None) => application(pool),
         _ => return Err(std::io::Error::other("incomplete identity service configuration").into()),
     };
     let listener = TcpListener::bind("0.0.0.0:8080").await?;

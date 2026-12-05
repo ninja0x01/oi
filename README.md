@@ -13,7 +13,7 @@ OI is a TypeScript and Rust social platform project. `MASTER_PROMPT.md` is the p
 
 ## Current state
 
-Phase 1 scaffolding and collection UI are documented in `docs/PROGRESS.md`. Phase 2 is in progress. The API currently has PostgreSQL-backed registration, email verification, and resend routes, with STARTTLS SMTP configuration required to deliver verification messages. Login, recovery, sessions, IP rate limits, profile authorization, and onboarding clients are not complete.
+Phase 1 scaffolding and collection UI are documented in `docs/PROGRESS.md`. Phase 2 is in progress. The API currently has PostgreSQL-backed registration, email verification, and resend routes with transactional encrypted email queueing and a retrying STARTTLS SMTP worker. Login, recovery, sessions, IP rate limits, profile authorization, and onboarding clients are not complete.
 
 ## Development commands
 
@@ -41,7 +41,7 @@ The PostgreSQL integration test is ignored by default and must use a disposable 
 cargo test -p oi-api --test identity_schema --offline -- --ignored
 ```
 
-Copy `.env.example` to an untracked `.env` and fill local values before starting Compose. Identity routes also require `OI_SMTP_HOST`, `OI_SMTP_USERNAME`, `OI_SMTP_PASSWORD`, `OI_SMTP_FROM`, and a randomly generated 32-byte-or-longer hex `OI_OTP_PEPPER`; `OI_SMTP_PORT` is optional and defaults to 587. Never commit `.env` or use real credentials in tests.
+Copy `.env.example` to an untracked `.env` and fill local values before starting Compose. Identity routes require `OI_SMTP_HOST`, `OI_SMTP_USERNAME`, `OI_SMTP_PASSWORD`, `OI_SMTP_FROM`, a randomly generated 32-byte-or-longer hex `OI_OTP_PEPPER`, and a separate exactly 32-byte hex `OI_OUTBOX_KEY`; `OI_SMTP_PORT` is optional and defaults to 587. Never commit `.env` or use real credentials in tests.
 
 ## Branch map
 

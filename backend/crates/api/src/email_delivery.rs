@@ -29,8 +29,7 @@ impl SmtpVerificationSender {
         let username = configured_value("OI_SMTP_USERNAME");
         let password = configured_value("OI_SMTP_PASSWORD");
         let sender = configured_value("OI_SMTP_FROM");
-        let pepper = configured_value("OI_OTP_PEPPER");
-        let values = [&host, &username, &password, &sender, &pepper];
+        let values = [&host, &username, &password, &sender];
 
         if values.iter().all(|value| value.is_none()) {
             return Ok(None);
@@ -46,11 +45,6 @@ impl SmtpVerificationSender {
             .expect("validated sender")
             .parse::<Mailbox>()
             .map_err(|_| "invalid configured sender address")?;
-        let pepper = pepper.expect("validated OTP pepper");
-        if decode_pepper(&pepper).is_none() {
-            return Err("OTP pepper must be at least 32 bytes of hexadecimal data");
-        }
-
         let port = configured_value("OI_SMTP_PORT")
             .map(|value| value.parse::<u16>())
             .transpose()

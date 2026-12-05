@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-05 — Phase 2 transactional verification outbox
+- Added a separate 32-byte XChaCha20-Poly1305 key and encrypted verification-code outbox written atomically with account/challenge creation and resend.
+- Added a worker with row claiming, lease recovery, bounded exponential retries, generic failure codes, and ciphertext erasure on delivery, terminal failure, or challenge replacement.
+- Updated route integration coverage to exercise fake-mailer delivery from the database queue. Workspace check, nine unit tests, strict Clippy, and disposable PostgreSQL integration pass. Real SMTP was not configured or exercised; IP-level rate limits remain open.
+
 ## 2026-12-05 — Phase 2 persistence foundation
 - Added SQLx PostgreSQL pooling and embedded startup migrations for initial users, verification challenges, profiles, and auth sessions; profiles default to private.
 - Exposed a testable Axum application with `/healthz` and database-backed `/readyz`.

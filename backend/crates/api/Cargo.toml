@@ -20,3 +20,4 @@ subtle.workspace = true
 sqlx.workspace = true
 tower.workspace = true
 lettre.workspace = true
+chacha20poly1305.workspace = true
