@@ -13,6 +13,14 @@ Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspect
 
 These are milestone checks. The complete Phase 2 acceptance run remains pending. The HTTP test seeded a verified user and did not exercise real email delivery or a browser login form.
 
+## Phase 2 web profile settings milestone
+
+| Check | Result |
+|---|---|
+| Web and mobile typecheck, web ESLint and production build, staged whitespace check | Exit 0. The build generated the authenticated profile update route. |
+| `node apps/web/tests/session-http.mjs` against Next.js, Rust, and disposable PostgreSQL 18 | Exit 0. Verified owner updates and readback. Missing credentials and a revoked session returned 401, cross-origin changes returned 403, and a 61-character name returned 400. Existing session assertions passed. |
+| Browser against the same disposable stack | Signed in, changed the display name, saw the save confirmation, reloaded to verify persistence, and signed out. Captured and inspected the profile editor at 1280×720 and 390×844. The disposable stack was stopped and its data removed. |
+
 ## Phase 2 self-profile API verification (2026-12-05)
 
 | Command / exercise | Result |

@@ -65,7 +65,7 @@ export function jsonPost(body: object): RequestInit {
   };
 }
 
-export async function readLogin(request: NextRequest) {
+export async function readJsonObject(request: NextRequest): Promise<Record<string, unknown> | null> {
   if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") return null;
   const reader = request.body?.pipeThrough(new TextDecoderStream("utf-8", { fatal: true })).getReader();
   if (!reader) return null;
@@ -81,14 +81,20 @@ export async function readLogin(request: NextRequest) {
       }
     }
     const data: unknown = JSON.parse(body);
-    if (!data || typeof data !== "object" || !("email" in data) || !("password" in data)) return null;
-    const { email, password } = data;
-    if (typeof email !== "string" || email.length > 254 || !email.trim()) return null;
-    if (typeof password !== "string" || [...password].length < 12 || [...password].length > 128) return null;
-    return { email: email.trim(), password, device_label: "Web browser" };
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    return data as Record<string, unknown>;
   } catch {
     return null;
   }
+}
+
+export async function readLogin(request: NextRequest) {
+  const data = await readJsonObject(request);
+  if (!data) return null;
+  const { email, password } = data;
+  if (typeof email !== "string" || email.length > 254 || !email.trim()) return null;
+  if (typeof password !== "string" || [...password].length < 12 || [...password].length > 128) return null;
+  return { email: email.trim(), password, device_label: "Web browser" };
 }
 
 export function validToken(token: unknown): token is string {

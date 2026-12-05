@@ -22,6 +22,11 @@
 .account-details div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
 .account-details dt{color:#46534c}
 .account-details dd{margin:0;font-weight:650;overflow-wrap:anywhere}
+.profile-editor{margin-bottom:22px}
+.profile-editor textarea,.profile-editor select{width:100%;margin-bottom:14px;padding:12px 14px;border:1px solid #cad4cf;border-radius:10px;background:white;color:var(--ink);font:inherit}
+.profile-editor select{min-height:44px}
+.profile-editor textarea:focus-visible,.profile-editor select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.profile-editor .profile-hint{margin:-9px 0 13px;color:#46534c;font-size:.8125rem}
 @media (max-width: 700px) {
   .auth-story .auth-story-copy > p:last-child { max-width: 165px; color: #465950 }
   .auth-story .auth-photo-stack { right: -80px; bottom: -92px }

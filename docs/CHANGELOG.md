@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 2 web profile settings
+
+- Connected display name, biography, and visibility editing to the authenticated Rust profile endpoint. The browser keeps unsaved edits visible when a request fails.
+
 ## Phase 2 web sessions
 
 - Added web sign-in, a private account summary, session renewal, and sign-out against the existing Rust identity endpoints.

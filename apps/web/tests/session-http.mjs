@@ -19,6 +19,16 @@ function post(action, { body, cookie, requestOrigin = origin } = {}) {
   });
 }
 
+function updateProfile(body, cookie, requestOrigin = origin) {
+  const headers = { Origin: requestOrigin, "Content-Type": "application/json" };
+  if (cookie) headers.Cookie = cookie;
+  return fetch(`${origin}/api/web/profile`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(body),
+  });
+}
+
 async function account(cookie) {
   const response = await fetch(`${origin}/account`, { headers: cookie ? { Cookie: cookie } : {} });
   assert.equal(response.status, 200);
@@ -58,6 +68,13 @@ assert.ok(profile.includes(`@${username}`));
 assert.match(profile, />Private</);
 assert.equal((await fetch(`${origin}/api/oi/auth/login`, { method: "POST" })).status, 404);
 
+const edits = { display_name: "Web QA Profile", biography: "A disposable test profile.", visibility: "private" };
+assert.equal((await updateProfile(edits)).status, 401);
+assert.equal((await updateProfile(edits, initial.access, "https://unrelated.invalid")).status, 403);
+assert.equal((await updateProfile({ ...edits, display_name: "x".repeat(61) }, initial.access)).status, 400);
+assert.equal((await updateProfile(edits, initial.access)).status, 204);
+assert.ok((await account(initial.access)).includes(edits.display_name));
+
 const resumed = readSession(await post("refresh", { cookie: initial.refresh }));
 assert.ok(resumed.access !== initial.access && resumed.refresh !== initial.refresh, "Refresh rotates both credentials");
 assert.ok((await account(resumed.access)).includes(`@${username}`));
@@ -68,4 +85,5 @@ const signedOut = await post("logout", { cookie: resumed.refresh });
 assert.equal(signedOut.status, 204);
 assert.equal(signedOut.headers.getSetCookie().filter((cookie) => /Max-Age=0/i.test(cookie)).length, 2);
 assert.match(await account(resumed.access), /sign in to view your account/i);
-console.log("Web sign-in, cookie scope, profile authorization, renewal, and sign-out checks passed.");
+assert.equal((await updateProfile(edits, resumed.access)).status, 401);
+console.log("Web sign-in, cookie scope, profile reads and updates, renewal, and sign-out checks passed.");
