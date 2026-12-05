@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-05 — Phase 2 self-profile API
+- Added owner-authenticated profile read/update routes; profiles remain private by default and accept only explicit `private` or `public` visibility.
+- Enforced display name and biography bounds and covered defaults, update, invalid visibility, and revoked-token rejection in PostgreSQL integration.
+- Public profile reads, relationship ACLs, and onboarding clients remain incomplete.
+
 ## 2026-12-05 — Phase 2 password reset
 - Added generic reset-request and confirmation routes. Reset codes share the expiring, five-attempt HMAC challenge store and encrypted email outbox, with per-account cooldown/hourly cap and a network rate limit.
 - Successful confirmation updates the Argon2id password hash and revokes all account sessions atomically. Database integration covers known/unknown response parity, code delivery, one-time use, password replacement, and session revocation. Account recovery and MFA remain unimplemented.

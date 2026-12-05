@@ -2,6 +2,7 @@ pub mod database;
 pub mod email_delivery;
 pub mod email_outbox;
 pub mod identity;
+pub mod profile;
 pub mod rate_limit;
 pub mod registration;
 pub mod sessions;
@@ -94,6 +95,10 @@ fn application_with_state(state: AppState) -> Router {
         )
         .route("/api/v1/auth/sessions", get(list_device_sessions))
         .route(
+            "/api/v1/me/profile",
+            get(get_own_profile).put(update_own_profile),
+        )
+        .route(
             "/api/v1/auth/sessions/{session_id}",
             delete(revoke_device_session),
         )
@@ -155,6 +160,18 @@ struct PasswordResetConfirmRequest {
     email: String,
     code: String,
     new_password: String,
+}
+
+#[derive(Deserialize)]
+struct UpdateProfileRequest {
+    display_name: String,
+    biography: String,
+    visibility: String,
+}
+
+#[derive(Serialize)]
+struct ProfileResponse {
+    profile: profile::Profile,
 }
 
 #[derive(Serialize)]
@@ -407,6 +424,52 @@ async fn revoke_device_session(
             StatusCode::SERVICE_UNAVAILABLE
         }
     }
+}
+
+async fn get_own_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<ProfileResponse>, StatusCode> {
+    let token = bearer_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let user_id = sessions::authenticated_user_id(&state.pool, token)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    profile::get_own_profile(&state.pool, &user_id)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .map(|profile| Json(ProfileResponse { profile }))
+        .ok_or(StatusCode::NOT_FOUND)
+}
+
+async fn update_own_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<UpdateProfileRequest>,
+) -> Result<Json<ProfileResponse>, StatusCode> {
+    let token = bearer_token(&headers).ok_or(StatusCode::UNAUTHORIZED)?;
+    let user_id = sessions::authenticated_user_id(&state.pool, token)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if !profile::validate_profile(
+        &request.display_name,
+        &request.biography,
+        &request.visibility,
+    ) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    profile::update_own_profile(
+        &state.pool,
+        &user_id,
+        &request.display_name,
+        &request.biography,
+        &request.visibility,
+    )
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    .map(|profile| Json(ProfileResponse { profile }))
+    .ok_or(StatusCode::NOT_FOUND)
 }
 
 fn bearer_token(headers: &HeaderMap) -> Option<&str> {

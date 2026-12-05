@@ -13,7 +13,7 @@ OI is a TypeScript and Rust social platform project. `MASTER_PROMPT.md` is the p
 
 ## Current state
 
-Phase 1 scaffolding and collection UI are documented in `docs/PROGRESS.md`. Phase 2 is in progress. The API has PostgreSQL-backed registration, verification, login, password reset, session rotation/revocation, device-session listing, and rate-limited identity routes, with transactional encrypted email queueing and a retrying STARTTLS SMTP worker. Account recovery, MFA, real SMTP validation, profile authorization, and web/mobile credential flows remain incomplete.
+Phase 1 scaffolding and collection UI are documented in `docs/PROGRESS.md`. Phase 2 is in progress. The API has PostgreSQL-backed registration, verification, login, password reset, session rotation/revocation, device-session listing, rate-limited identity routes, and authenticated self-profile read/update with private-by-default visibility, with transactional encrypted email queueing and a retrying STARTTLS SMTP worker. Account recovery, MFA, public-profile read authorization, real SMTP validation, and web/mobile credential flows remain incomplete.
 
 ## Development commands
 

@@ -211,6 +211,23 @@ pub async fn list_sessions(
     Ok(Some(sessions))
 }
 
+pub async fn authenticated_user_id(
+    pool: &PgPool,
+    access_token: &str,
+) -> Result<Option<String>, SessionError> {
+    let access_digest = digest_token(access_token);
+    sqlx::query_scalar(
+        "SELECT s.user_id::text FROM auth_sessions s JOIN app_users u ON u.id = s.user_id \
+         WHERE s.access_token_hash = $1 AND s.revoked_at IS NULL \
+           AND s.access_expires_at > now() AND s.expires_at > now() \
+           AND u.account_status = 'active'",
+    )
+    .bind(access_digest.as_slice())
+    .fetch_optional(pool)
+    .await
+    .map_err(SessionError::Database)
+}
+
 pub async fn revoke_session(
     pool: &PgPool,
     access_token: &str,

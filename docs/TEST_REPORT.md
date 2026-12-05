@@ -2,6 +2,17 @@
 
 Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspection, not inferred outcomes.
 
+## Phase 2 self-profile API verification (2026-12-05)
+
+| Command / exercise | Result |
+|---|---|
+| `cargo fmt --all` (from `backend/`) | PASS, exit 0. |
+| `cargo check --workspace --offline` (from `backend/`) | PASS, exit 0. |
+| `cargo test --workspace --offline` (from `backend/`) | PASS, exit 0; 13 unit tests passed; the dedicated PostgreSQL integration test is ignored by default. |
+| `cargo clippy --workspace --all-targets --offline -- -D warnings` (from `backend/`) | PASS, exit 0. |
+| `cargo fmt --all -- --check` (from `backend/`) | PASS, exit 0. |
+| Disposable PostgreSQL 18: `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` with `DATABASE_URL=postgres://oi@127.0.0.1:55462/postgres?sslmode=disable` | PASS, exit 0; one integration test passed. It covered private default, authenticated self-read, public visibility update, invalid visibility rejection, and revoked-token rejection, alongside existing identity/reset flows. Temporary server stopped and removed. |
+
 ## Environment discovery
 
 | Command | Result |

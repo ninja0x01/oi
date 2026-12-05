@@ -956,6 +956,91 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         .await
         .expect("new password authenticates");
     assert_eq!(new_password_login.status(), StatusCode::OK);
+    let login_body = to_bytes(new_password_login.into_body(), 4096)
+        .await
+        .expect("new login response is bounded");
+    let login_json: serde_json::Value = serde_json::from_slice(&login_body).unwrap();
+    let profile_access = login_json["session"]["access_token"]
+        .as_str()
+        .expect("login includes an access token");
+
+    let own_profile = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/me/profile")
+                .header("authorization", format!("Bearer {profile_access}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("authenticated profile read responds");
+    assert_eq!(own_profile.status(), StatusCode::OK);
+    let profile_body = to_bytes(own_profile.into_body(), 4096).await.unwrap();
+    let profile_json: serde_json::Value = serde_json::from_slice(&profile_body).unwrap();
+    assert_eq!(profile_json["profile"]["username"], "api.person");
+    assert_eq!(profile_json["profile"]["visibility"], "private");
+
+    let profile_update = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PUT")
+                .uri("/api/v1/me/profile")
+                .header("authorization", format!("Bearer {profile_access}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "display_name": "API Person",
+                        "biography": "A small profile bio",
+                        "visibility": "public"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("profile update responds");
+    assert_eq!(profile_update.status(), StatusCode::OK);
+    let updated_body = to_bytes(profile_update.into_body(), 4096).await.unwrap();
+    let updated_json: serde_json::Value = serde_json::from_slice(&updated_body).unwrap();
+    assert_eq!(updated_json["profile"]["display_name"], "API Person");
+    assert_eq!(updated_json["profile"]["visibility"], "public");
+
+    let invalid_profile = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("PUT")
+                .uri("/api/v1/me/profile")
+                .header("authorization", format!("Bearer {profile_access}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "display_name": "API Person",
+                        "biography": "",
+                        "visibility": "friends"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("invalid visibility responds");
+    assert_eq!(invalid_profile.status(), StatusCode::BAD_REQUEST);
+
+    let stale_profile = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/me/profile")
+                .header("authorization", format!("Bearer {pre_reset_access}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("revoked access token cannot read profile");
+    assert_eq!(stale_profile.status(), StatusCode::UNAUTHORIZED);
 
     let duplicate_response = api
         .oneshot(
