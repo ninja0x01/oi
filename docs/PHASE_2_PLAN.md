@@ -18,12 +18,27 @@ Finish Phase 2 implementation, run the full acceptance checks, and record the re
 
 ## Ordered implementation slices
 1. **Credential primitives (implemented foundation):** email/username normalization, password bounds and Argon2id PHC hashes, CSPRNG OTP generation, HMAC OTP digest, and constant-time digest comparison. The identity services use these helpers.
-2. **Persistence foundation (started):** SQLx pool, migrations for users, verification challenges, profiles, and sessions, with tested uniqueness and private-default constraints. Recovery tokens, contact identity lifecycle, service transactions, and OpenAPI DTOs remain to be added.
+2. **Persistence foundation (partial):** SQLx pool, migrations for users, verification challenges, profiles, and sessions, with tested uniqueness and private-default constraints. The Rust API publishes a generated OpenAPI contract for the current identity/profile endpoints at `/openapi.json`. Broader recovery, contact identity lifecycle, and generated TypeScript client integration remain.
 3. **Contact verification and registration (partial):** creates the pending user, profile, challenge, and encrypted outbox entry in a transaction. Provides registration, verification, and resend with rate limits and generic responses. Activation records the account ID and timestamp when verification succeeds. Local mail sink and real provider delivery validation remain.
 4. **Login and sessions (partial):** generic credential errors, credential-stuffing limits, opaque access/refresh issuance, hashed token storage, rotation/reuse revocation, logout, and authenticated session/device list/revoke. The web app uses HttpOnly cookies and lets people sign out other sessions from their account settings. Mobile credential storage and end-to-end onboarding integration remain.
 5. **Recovery and MFA groundwork (partial):** password reset uses a one-time, expiring, attempt-limited HMAC-digested email code, a generic response path, and session revocation. Account recovery tokens, broader audit events, MFA, and passkeys through maintained protocol libraries remain.
 6. **Profile/privacy APIs (partial):** owner-only profile edits, private defaults, signed-in lookup for public profiles, and authenticated block and unblock routes. Public lookup respects blocks in either direction. Web account settings list visible blocks and support block and unblock by username. Public-profile screens, mobile block controls, follow requests, mute and restrict settings, and login history remain.
 7. **Onboarding clients (partial):** web registration, email verification, resend, sign-in, session renewal, sign-out, profile settings, active devices, and email password reset use the Rust API. Recovery beyond password reset, mobile identity flows, age-appropriate defaults, interests, and permission onboarding remain open.
+
+## Acceptance status
+
+Reviewed 2026-12-06. One of the eight gates is verified at its stated scope. The other seven remain open. The gates differ in size and this count does not measure engineering effort.
+
+| Acceptance gate | Status | Remaining work |
+|---|---|---|
+| Registration | Open | Validate real contact ownership end to end. Finish phone registration and validate identifier and password policy. |
+| OTP | Open | Verify live email and SMS delivery. The expiry, attempt limit, one-time use, and outbox have disposable-stack coverage. |
+| Sessions | Open | Integrate and test native secure credential storage, rotation, restart, and revocation on devices. Verify rate limits with the intended proxy topology. |
+| Recovery | Open | Implement and test account recovery beyond password reset. Complete MFA, passkeys and their recovery behavior in the identity workstream. |
+| Profile authorization | Verified for current routes | PostgreSQL checks cover private defaults, owner-only updates, visibility, bidirectional blocks, and restricted block listings. Public-profile screens and remaining privacy settings are tracked under client integration. |
+| Onboarding | Open | Confirm age policy, then finish age-appropriate defaults, interests, suggested accounts, profile setup and just-in-time permissions on web and mobile. |
+| Real client integration | Open | Finish mobile identity and privacy, public profile screens, and mute/restrict and login history controls. Generate and integrate the TypeScript client. Google/Apple sign-in needs provider setup and end-to-end verification. |
+| Phase-wide verification | Open | Run complete browser and native-device journeys, accessibility and responsive checks, and final authorization and abuse regression checks. |
 
 ## Phase exit evidence still required
 

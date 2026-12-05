@@ -37,7 +37,7 @@ impl From<sqlx::Error> for SessionError {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, utoipa::ToSchema)]
 pub struct SessionCredentials {
     pub session_id: String,
     pub access_token: String,
@@ -46,9 +46,10 @@ pub struct SessionCredentials {
     pub refresh_expires_in: i64,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, utoipa::ToSchema)]
 pub struct DeviceSession {
     pub session_id: String,
+    #[schema(required = true)]
     pub device_label: Option<String>,
     pub created_at_epoch: i64,
     pub expires_at_epoch: i64,

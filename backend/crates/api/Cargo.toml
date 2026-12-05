@@ -21,3 +21,5 @@ sqlx.workspace = true
 tower.workspace = true
 lettre.workspace = true
 chacha20poly1305.workspace = true
+utoipa = "6.0.0"
+utoipa-axum = "0.3.0"

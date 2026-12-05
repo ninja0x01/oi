@@ -1,5 +1,14 @@
 # Test and command evidence
 
+## Phase 2 generated API contract
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace --offline` | Exit 0. All 14 unit tests passed. The new contract test checks 14 paths and 16 operations, bearer requirements, request schemas, and public-profile fields. An initial build rejected a constant in a derive attribute. The final test checks the schema literal against the Rust page size. |
+| `cargo clippy --workspace --all-targets --offline -- -D warnings`, `cargo fmt --all -- --check`, and `git diff --check` | Exit 0. |
+| `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` | Exit 0 on disposable PostgreSQL 18. The identity, session, recovery and profile authorization regression passed after the router change. |
+| `cargo build -p oi-api --offline` and live loopback API smoke test | Exit 0. The app became ready, served JSON with `Cache-Control: no-store` from `/openapi.json`, and returned 401 for an anonymous block-list request. The disposable API and database were stopped. This slice added an API endpoint and needed no visual check. |
+
 ## Phase 2 web blocked account settings
 
 | Check | Result |

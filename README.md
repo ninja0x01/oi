@@ -19,6 +19,8 @@ Phase 1 scaffolding and collection UI are documented in `docs/PROGRESS.md`. Phas
 
 Run the web app and Rust API separately. Set `OI_WEB_ORIGIN` to the exact public web origin in production. Local development accepts its loopback origin. `OI_API_ORIGIN` defaults to `http://127.0.0.1:8080` and must agree at web build time and runtime for registration and sessions to use the same API. Set `OI_API_BIND` on the Rust process to use another listener, such as `127.0.0.1:18084` for local testing. The browser session routes use Secure cookies. Use HTTPS for non-loopback web origins.
 
+The Rust API serves its generated identity and profile contract at `GET /openapi.json` on the API origin.
+
 Run `node apps/web/tests/session-http.mjs` against an isolated local stack. Supply `OI_TEST_WEB_ORIGIN` and `OI_TEST_EMAIL`, `OI_TEST_PASSWORD`, and `OI_TEST_USERNAME` for a disposable verified test profile. Supply `OI_TEST_OTHER_EMAIL` and `OI_TEST_OTHER_PASSWORD` for a second verified account to exercise cross-account device authorization. The check creates, rotates, and revokes real test sessions.
 
 Add `OI_TEST_OTHER_USERNAME` to exercise the blocked accounts web settings. That test temporarily sets the second disposable profile to public.

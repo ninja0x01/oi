@@ -1,9 +1,11 @@
 # OI persistent implementation tracker
 
-Updated 2026-12-05 (Asia/Calcutta).
+Updated 2026-12-06 (Asia/Calcutta).
 
 ## Current phase
 **Phase 2 — in progress.** Phase 1 acceptance gates were satisfied on 2026-12-05. Phase 2 now includes identity and session services, web password reset, profile editing, signed-in public profile lookup, and web block settings. Recovery beyond password reset, MFA, public-profile screens, mobile onboarding and privacy controls, age policy, and live provider verification remain open.
+
+One of eight Phase 2 exit gates is verified at the documented scope. See the acceptance status in `PHASE_2_PLAN.md` for the seven open gates and their dependencies.
 
 ## Status legend
 - `DONE` = acceptance criteria verified with recorded evidence.
@@ -27,14 +29,14 @@ Updated 2026-12-05 (Asia/Calcutta).
 |---|---|---|
 | Credential normalization and password policy | IN PROGRESS | Basic ASCII email/username normalization and password bounds pass tests. Product validation and broader international email handling remain open. |
 | Password hashing and OTP primitives | IN PROGRESS | Argon2id salted PHC hashes, CSPRNG six-digit OTP generation, challenge-bound HMAC digest, and constant-time comparison pass tests. Persistence service enforces 10-minute expiry, five attempts, one-time use, challenge replacement, and activates verified accounts transactionally. Email delivery uses required SMTP STARTTLS config; provider credentials are not configured here. |
-| PostgreSQL identity persistence and API contracts | IN PROGRESS | PostgreSQL integration covers migrations, uniqueness, private defaults, challenge lifecycle, account activation and its single audit event, readiness, encrypted queueing, fake mail delivery, and verification throttling. Resend has a 30-second account cooldown and three-per-hour cap. |
+| PostgreSQL identity persistence and API contracts | IN PROGRESS | PostgreSQL integration covers migrations, uniqueness, private defaults, challenge lifecycle, account activation and its single audit event, readiness, encrypted queueing, fake mail delivery, and verification throttling. Resend has a 30-second account cooldown and three-per-hour cap. Generated OpenAPI covers 16 implemented operations. TypeScript client generation remains open. |
 | Registration, login, recovery, sessions | IN PROGRESS | The Rust API implements registration, contact verification, password reset, sign-in, session rotation, and revocation. Web sign-in, renewal, sign-out, and device management use HttpOnly cookies. Web password reset passed disposable-stack checks for response parity, code replay, password replacement, and session revocation. Trusted-proxy rate limits, recovery beyond password reset, MFA, provider delivery, and mobile session storage remain open. |
 | Profile, privacy and onboarding flows | IN PROGRESS | Web settings read and update display name, biography, and visibility through the Rust owner endpoint. PostgreSQL tests verify signed-in profile lookup, bidirectional blocks, and an owner-only paginated list of public blocked profiles. The web block screen lists visible blocks and supports exact-username block and unblock. Public-profile screens, mobile block settings, age policy, native device QA, and complete onboarding remain open. |
 
 ## GitHub workflow
 | Item | State | Evidence / next action |
 |---|---|---|
-| Git history and remote branches | IN PROGRESS | The Phase 2 web session milestone `fa28df4` was verified on `main`, `phase-2/backend`, `phase-2/frontend`, and `phase-2/security`. The separate `phase-1/ui` branch records the Phase 1 UI baseline. |
+| Git history and remote branches | IN PROGRESS | The block-settings milestone `329cc5d` was verified on `main`, `phase-2/frontend`, and `phase-2/ui`. The backend block-list milestone `4d03545` was verified on `phase-2/backend` and `phase-2/security`. The separate `phase-1/ui` branch records the Phase 1 UI baseline. |
 
 ## Phase status
 Phase 1 is complete at its documented acceptance gates. Phase 2 remains in progress. The Phase 3 implementation sequence and acceptance checks are drafted in `PHASE_3_PLAN.md`. Phase 3 implementation follows Phase 2 acceptance. Phases 4–12 are NOT STARTED. Production authentication, security review, deployment, capacity validation, and release readiness remain open.

@@ -3,7 +3,7 @@
 use serde::Serialize;
 use sqlx::PgPool;
 
-#[derive(Serialize)]
+#[derive(Serialize, utoipa::ToSchema)]
 pub struct Profile {
     pub username: String,
     pub display_name: String,
@@ -12,7 +12,7 @@ pub struct Profile {
     pub updated_at_epoch: i64,
 }
 
-#[derive(Serialize, sqlx::FromRow)]
+#[derive(Serialize, sqlx::FromRow, utoipa::ToSchema)]
 pub struct PublicProfile {
     pub username: String,
     pub display_name: String,

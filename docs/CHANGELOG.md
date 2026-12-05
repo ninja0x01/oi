@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 2 identity API contract
+
+- Added a generated OpenAPI contract for 16 authentication, device, profile, and block operations at `GET /openapi.json`.
+
 ## Phase 2 web block settings
 
 - Added a **Blocked accounts** page to web account settings, with a paginated list, block and unblock by username, and a direct unblock action for visible rows.
