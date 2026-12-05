@@ -8,6 +8,7 @@
 | `npm exec --workspace @oi/mobile -- expo export --platform android --output-dir ../../backend/target/oi-native-session-android --max-workers 2` | Exit 0. Metro bundled 1,633 modules and included the OI logo. |
 | `node --experimental-transform-types apps/mobile/tests/session-http.mjs` on Node 24 and disposable Rust/PostgreSQL | Exit 0 with a test-only storage stub. Covered empty restoration, rejected credentials, successful login and profile access, replacement of the stored refresh credential on rotation, sign-out and actual backend revocation, and clearing a server-revoked credential on restore. |
 | On-device Expo check | The emulator booted and ADB mapped the Rust API port. Metro started, but the app was not observed before stopping the run. Device storage, rendered screenshots, and native accessibility remain unverified. |
+| Android device QA retry | Metro reached `http://localhost:8081`. The official SDK-matched Expo Go 58.0.6 APK downloaded and ADB transferred it to the Pixel 10 Pro XL AVD. Android reported boot complete, but installation did not finish before teardown. The emulator reported 7,971 MiB available versus 16,384 MiB recommended, and its framebuffer showed Android’s “System UI isn't responding” dialog before any OI view rendered. |
 
 
 ## Phase 2 signup age confirmation
