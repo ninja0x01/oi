@@ -47,4 +47,4 @@ The web password reset accepts same-origin JSON requests and forwards them to th
 
 PostgreSQL records the first email-verified transition from pending to active in the same transaction that consumes the code. The activation event stores the account ID and timestamp. Existing accounts retain their current state. Historical activation events are unavailable for accounts verified before this migration.
 
-The Axum router generates the OpenAPI contract from its registered handlers and Rust DTOs and serves it at `GET /openapi.json`. The contract covers the versioned authentication, device, profile, and block operations and identifies where opaque bearer access tokens are required. TypeScript client generation remains open.
+The Axum router generates the OpenAPI contract from its registered handlers and Rust DTOs and serves it at `GET /openapi.json`. It identifies where opaque bearer access tokens are required. The same router exports the contract for the `@oi/api-client` TypeScript generator. Web login uses the typed client on the server, validates the response at runtime, and keeps credential handling in the cookie bridge.

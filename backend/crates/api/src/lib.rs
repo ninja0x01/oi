@@ -84,6 +84,26 @@ pub fn application_with_identity(
 }
 
 fn application_with_state(state: AppState) -> Router {
+    let (router, contract) = identity_router();
+    let document = Bytes::from(contract.to_json().expect("OpenAPI metadata serializes"));
+
+    router
+        .route("/healthz", get(health))
+        .route("/readyz", get(readiness))
+        .route(
+            "/openapi.json",
+            get(move || async move { ([(CONTENT_TYPE, "application/json")], document) }),
+        )
+        .layer(DefaultBodyLimit::max(16 * 1024))
+        .layer(middleware::from_fn(no_store))
+        .with_state(state)
+}
+
+pub fn identity_openapi() -> utoipa::openapi::OpenApi {
+    identity_router().1
+}
+
+fn identity_router() -> (Router<AppState>, utoipa::openapi::OpenApi) {
     let (router, mut contract) = OpenApiRouter::new()
         .routes(routes!(register))
         .routes(routes!(login))
@@ -112,18 +132,7 @@ fn application_with_state(state: AppState) -> Router {
             "access_token",
             SecurityScheme::Http(HttpBuilder::new().scheme(HttpAuthScheme::Bearer).build()),
         );
-    let document = Bytes::from(contract.to_json().expect("OpenAPI metadata serializes"));
-
-    router
-        .route("/healthz", get(health))
-        .route("/readyz", get(readiness))
-        .route(
-            "/openapi.json",
-            get(move || async move { ([(CONTENT_TYPE, "application/json")], document) }),
-        )
-        .layer(DefaultBodyLimit::max(16 * 1024))
-        .layer(middleware::from_fn(no_store))
-        .with_state(state)
+    (router, contract)
 }
 
 async fn no_store(request: Request<axum::body::Body>, next: Next) -> Response {
@@ -940,6 +949,10 @@ mod tests {
         assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
         let bytes = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
         let contract: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(
+            contract,
+            serde_json::to_value(super::identity_openapi()).unwrap()
+        );
         assert!(contract["openapi"].as_str().unwrap().starts_with("3.1."));
         let paths = contract["paths"].as_object().unwrap();
         assert_eq!(paths.len(), 14);

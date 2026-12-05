@@ -18,7 +18,7 @@ Finish Phase 2 implementation, run the full acceptance checks, and record the re
 
 ## Ordered implementation slices
 1. **Credential primitives (implemented foundation):** email/username normalization, password bounds and Argon2id PHC hashes, CSPRNG OTP generation, HMAC OTP digest, and constant-time digest comparison. The identity services use these helpers.
-2. **Persistence foundation (partial):** SQLx pool, migrations for users, verification challenges, profiles, and sessions, with tested uniqueness and private-default constraints. The Rust API publishes a generated OpenAPI contract for the current identity/profile endpoints at `/openapi.json`. Broader recovery, contact identity lifecycle, and generated TypeScript client integration remain.
+2. **Persistence foundation (partial):** SQLx pool, migrations for users, verification challenges, profiles, and sessions, with tested uniqueness and private-default constraints. The Rust API publishes a generated contract at `/openapi.json` and exports that same contract for TypeScript generation. The web login bridge uses the generated client. Broader recovery, contact identity lifecycle, and native client integration remain.
 3. **Contact verification and registration (partial):** creates the pending user, profile, challenge, and encrypted outbox entry in a transaction. Provides registration, verification, and resend with rate limits and generic responses. Activation records the account ID and timestamp when verification succeeds. Local mail sink and real provider delivery validation remain.
 4. **Login and sessions (partial):** generic credential errors, credential-stuffing limits, opaque access/refresh issuance, hashed token storage, rotation/reuse revocation, logout, and authenticated session/device list/revoke. The web app uses HttpOnly cookies and lets people sign out other sessions from their account settings. Mobile credential storage and end-to-end onboarding integration remain.
 5. **Recovery and MFA groundwork (partial):** password reset uses a one-time, expiring, attempt-limited HMAC-digested email code, a generic response path, and session revocation. Account recovery tokens, broader audit events, MFA, and passkeys through maintained protocol libraries remain.
@@ -36,14 +36,14 @@ Reviewed 2026-12-06. One of the eight gates is verified at its stated scope. The
 | Sessions | Open | Integrate and test native secure credential storage, rotation, restart, and revocation on devices. Verify rate limits with the intended proxy topology. |
 | Recovery | Open | Implement and test account recovery beyond password reset. Complete MFA, passkeys and their recovery behavior in the identity workstream. |
 | Profile authorization | Verified for current routes | PostgreSQL checks cover private defaults, owner-only updates, visibility, bidirectional blocks, and restricted block listings. Public-profile screens and remaining privacy settings are tracked under client integration. |
-| Onboarding | Open | Confirm age policy, then finish age-appropriate defaults, interests, suggested accounts, profile setup and just-in-time permissions on web and mobile. |
-| Real client integration | Open | Finish mobile identity and privacy, public profile screens, and mute/restrict and login history controls. Generate and integrate the TypeScript client. Google/Apple sign-in needs provider setup and end-to-end verification. |
+| Onboarding | Open | Global launch and a product minimum of 16 are confirmed. Implement eligibility and safeguards for 16- and 17-year-olds, confirm launch policy by jurisdiction, and finish interests, suggested accounts, profile setup and just-in-time permissions. |
+| Real client integration | Open | Finish mobile identity and privacy, public profile screens, and mute/restrict and login history controls. Wire the generated client into native flows. Google and Apple sign-in need provider setup and end-to-end verification. |
 | Phase-wide verification | Open | Run complete browser and native-device journeys, accessibility and responsive checks, and final authorization and abuse regression checks. |
 
 ## Phase exit evidence still required
 
 - Verify real contact delivery, account recovery, MFA, and mobile credential storage. Provider-specific sign-in and phone verification need provider setup.
-- Complete profile access rules, privacy controls, and onboarding. Confirm the age policy for the intended launch jurisdictions.
+- Complete profile access rules, privacy controls, and onboarding. Validate the global launch policy and age-appropriate defaults against the project’s legal review gate.
 - Run the full automated and browser/device acceptance checks, including responsive and accessibility checks. Keep Phase 3 unopened while any Phase 2 acceptance gate is unmet.
 
 ## Current status and limitations
@@ -51,5 +51,5 @@ Credential primitives and a SQLx identity persistence layer are in place. Regist
 
 ## Dependencies and blockers
 - Docker Desktop remains unavailable. The PostgreSQL schema has been validated with an isolated temporary local PostgreSQL 18 cluster; the default local server and Compose services are not running persistently.
-- Email/SMS provider credentials and jurisdictional age policy are not configured. Continue with a local mail sink for development; do not log or expose OTPs.
+- Free or trial provider options are documented in `BLOCKERS.md`. Test credentials and jurisdictional launch approval are pending. The global product minimum is 16. Continue using a disposable mail capture in tests.
 - OAuth providers, passkeys, MFA, and legal review are later Phase 2 slices; do not substitute insecure placeholder flows.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 2 TypeScript identity client
+
+- Added repeatable TypeScript generation from the Rust API contract and connected the typed client to the web login bridge.
+- Recorded 16 as the product minimum age for OI’s intended global launch and documented free or trial provider options.
+
 ## Phase 2 identity API contract
 
 - Added a generated OpenAPI contract for 16 authentication, device, profile, and block operations at `GET /openapi.json`.

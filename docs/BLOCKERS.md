@@ -1,6 +1,6 @@
 # Blockers and external dependencies
 
-Updated 2026-12-05 (Asia/Calcutta).
+Updated 2026-12-06 (Asia/Calcutta).
 
 | Blocker | Impact | Next action |
 |---|---|---|
@@ -10,7 +10,8 @@ Updated 2026-12-05 (Asia/Calcutta).
 | Reverse proxy trust configuration is not defined | Rate limits currently use the direct socket peer and ignore forwarded headers. The Next.js same-origin API rewrite hides each browser's source address, so registration attempts can share the web server's rate budget. | Before deploying the rewrite, configure trusted proxy hops and accept forwarded client addresses only from those peers, or choose a direct API connection model with explicit CORS policy. |
 | Expo compatibility lookup ran offline | Local SDK compatibility check passed, but Expo marks offline validation unreliable. | Re-run compatibility check online when available. |
 | Screenshot artifacts are not persisted | Browser screenshots at desktop/mobile sizes were inspected, but no image files are saved in the repo. | Add a repeatable screenshot capture/visual regression workflow. |
-| Provider setup and age policy are outstanding | Phone verification and Google/Apple sign-in need provider configuration. Age-appropriate onboarding needs the intended launch jurisdictions and an approved age policy. | Continue independent Phase 2 work. Confirm provider settings and age policy before accepting the affected flows. |
+| Free provider setup is pending | Brevo Free is the SMTP candidate. A Twilio Verify trial can test with verified recipients. Google needs an OAuth test client. Apple web sign-in needs a Services ID linked to an eligible app ID. | Configure test accounts, sender and recipient through approved channels. Keep keys in local configuration. Apple verification requires access to an existing eligible membership or a funded enrollment. |
+| Global age policy needs launch review | The product minimum is 16 and the intended launch is global. Jurisdictional requirements and defaults for 16- and 17-year-olds still need review. | Implement the minimum age in onboarding and track country-specific launch readiness separately. |
 | Composite board only, no individual screen sources | Precise source dimensions/assets for nine screens cannot be extracted from separate files. | Use qualitative observations; request separate originals only if a later comparison needs them. |
 
-Phase 2 closure requires configured providers for live delivery and provider sign-in, the intended launch jurisdictions, and an approved age policy. Independent Phase 2 implementation can continue.
+Phase 2 closure requires configured providers for delivery and provider sign-in, verified native client flows, and an approved global launch policy. Relevant provider documentation includes the [Brevo Free plan](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan), [Twilio Verify trial](https://www.twilio.com/docs/usage/trials/try-out-verify), [Google OAuth policies](https://developers.google.com/identity/verification/authentication-policy-compliance), and [Apple web sign-in setup](https://developer.apple.com/help/account/capabilities/configure-sign-in-with-apple-for-the-web).

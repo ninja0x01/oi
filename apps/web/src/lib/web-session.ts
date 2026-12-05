@@ -48,11 +48,14 @@ type ApiPath = "auth/login" | "auth/logout" | "auth/refresh" | "me/profile"
   | "auth/password-reset" | "auth/password-reset/confirm"
   | "me/blocks" | `me/blocks?after=${string}` | `me/blocks/${string}`;
 
-export async function identityRequest(path: ApiPath, init?: RequestInit) {
+export function identityOrigin() {
   const url = new URL(process.env.OI_API_ORIGIN?.trim() || "http://127.0.0.1:8080");
   if (!isWebOrigin(url)) throw new Error("Invalid identity API origin");
+  return url.origin;
+}
 
-  return fetch(new URL(`/api/v1/${path}`, url), {
+export async function identityRequest(path: ApiPath, init?: RequestInit) {
+  return fetch(new URL(`/api/v1/${path}`, identityOrigin()), {
     ...init,
     redirect: "error",
     cache: "no-store",

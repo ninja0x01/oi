@@ -1,5 +1,16 @@
 # Test and command evidence
 
+## Phase 2 TypeScript identity client
+
+| Check | Result |
+|---|---|
+| `npm run generate --workspace @oi/api-client`, `npm run check:generated --workspace @oi/api-client`, and strict typecheck for the API client, web, and mobile workspaces | Exit 0. Generated types match the offline Rust export. |
+| Web lint, production build, and `git diff --check` | Exit 0. The login route was built with the shared client. This server-side change uses the existing login UI. |
+| `cargo build -p oi-api --locked --offline`, `cargo test --workspace --offline`, `cargo fmt --all -- --check`, and strict Clippy | Exit 0. Fourteen Rust unit tests passed, including equivalence of the served and exported contract. |
+| Web session HTTP suite on production-mode Next.js, Rust, and disposable PostgreSQL 18 | Exit 0. Verified rejected cross-origin and incorrect-credential login, successful typed login without tokens in the browser response body, secure cookie attributes, session rotation and revocation, profile and block controls, and sign-out. |
+| `npm audit --json` | Exit 1. Three moderate entries in the existing Expo fingerprint/minimatch dependency chain. The report listed no findings on the new client dependencies. |
+
+
 ## Phase 2 generated API contract
 
 | Check | Result |
