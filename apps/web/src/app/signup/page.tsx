@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState } from "react";
+import type { components } from "@oi/api-client";
 import Link from "next/link";
 import { AuthScene } from "../_auth/auth-scene";
 import styles from "../_auth/auth-scene.module.css";
@@ -20,10 +21,11 @@ export default function SignupPage() {
     setError("");
     setNotice("");
     const values = new FormData(event.currentTarget);
-    const registration = {
+    const registration: components["schemas"]["RegisterRequest"] = {
       email: String(values.get("email") ?? "").trim(),
       username: String(values.get("username") ?? "").trim(),
       password: String(values.get("password") ?? ""),
+      confirms_age_16_plus: values.has("confirms_age_16_plus"),
     };
     try {
       const response = await fetch("/api/oi/auth/register", {
@@ -36,7 +38,7 @@ export default function SignupPage() {
         setStep("verify");
         setNotice("If your details are eligible, we’ll send the next step to your email.");
       } else if (response.status === 400) {
-        setError("Check your email, username, and password, then try again.");
+        setError("Check your account details and age confirmation, then try again.");
       } else if (response.status === 429) {
         setError("Too many attempts. Please wait before trying again.");
       } else {
@@ -128,6 +130,10 @@ export default function SignupPage() {
               <input id="signup-password" name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} aria-describedby="signup-password-hint" required />
               <p id="signup-password-hint" className={styles.hint}>Use 12–128 characters.</p>
             </div>
+            <label className={styles.confirmation}>
+              <input name="confirms_age_16_plus" type="checkbox" required />
+              <span>I confirm I’m at least 16 years old.</span>
+            </label>
           </>
         )}
         {error && <p className={`${styles.message} ${styles.error}`} role="alert">{error}</p>}

@@ -1,5 +1,10 @@
 # Visual QA log
 
+## Signup age confirmation
+
+- Compared desktop and 390×844 captures with the supplied authentication concept and OI mark. The added checkbox sits above the existing cobalt pill on the warm paper surface. The phone capture shows the heading, form, primary action, and sign-in link without horizontal overflow.
+- Confirmed that the browser exposes the named checkbox, Space toggles it, and the focused control has a visible outline. The browser exposes an unchecked declaration as a missing required field. HTTP regression exercised the submission path.
+
 ## Web blocked account settings
 
 - Captured the populated settings page at 1280×720 and 390×844. The composite board's settings screen shows grouped rows on a light surface. The web adaptation uses a grouped block list, the supplied OI logo, and the brand's cobalt actions. The board has no dedicated block screen.

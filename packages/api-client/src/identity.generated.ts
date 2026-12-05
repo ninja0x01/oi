@@ -294,6 +294,8 @@ export interface components {
             username: string;
         };
         RegisterRequest: {
+            /** @description The registrant must confirm that they are at least 16 years old. */
+            confirms_age_16_plus: boolean;
             email: string;
             password: string;
             username: string;

@@ -36,7 +36,7 @@ Reviewed 2026-12-06. One of the eight gates is verified at its stated scope. The
 | Sessions | Open | Integrate and test native secure credential storage, rotation, restart, and revocation on devices. Verify rate limits with the intended proxy topology. |
 | Recovery | Open | Implement and test account recovery beyond password reset. Complete MFA, passkeys and their recovery behavior in the identity workstream. |
 | Profile authorization | Verified for current routes | PostgreSQL checks cover private defaults, owner-only updates, visibility, bidirectional blocks, and restricted block listings. Public-profile screens and remaining privacy settings are tracked under client integration. |
-| Onboarding | Open | Global launch and a product minimum of 16 are confirmed. Implement eligibility and safeguards for 16- and 17-year-olds, confirm launch policy by jurisdiction, and finish interests, suggested accounts, profile setup and just-in-time permissions. |
+| Onboarding | Open | Global launch and a product minimum of 16 are confirmed. Email signup asks for a 16+ self-declaration. Complete native onboarding, confirm launch policy by jurisdiction, and finish safeguards for 16- and 17-year-olds, interests, suggested accounts, profile setup and just-in-time permissions. |
 | Real client integration | Open | Finish mobile identity and privacy, public profile screens, and mute/restrict and login history controls. Wire the generated client into native flows. Google and Apple sign-in need provider setup and end-to-end verification. |
 | Phase-wide verification | Open | Run complete browser and native-device journeys, accessibility and responsive checks, and final authorization and abuse regression checks. |
 

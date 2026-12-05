@@ -21,6 +21,7 @@ pub struct PendingAccount {
 #[derive(Debug)]
 pub enum RegistrationError {
     InvalidInput(IdentityInputError),
+    AgeConfirmationRequired,
     Conflict,
     Database(sqlx::Error),
     PasswordHashWorker,
@@ -50,9 +51,13 @@ pub async fn create_pending_account(
     email: &str,
     username: &str,
     password: String,
+    confirms_age_16_plus: bool,
     otp_pepper: &[u8],
     outbox_key: &[u8],
 ) -> Result<PendingAccount, RegistrationError> {
+    if !confirms_age_16_plus {
+        return Err(RegistrationError::AgeConfirmationRequired);
+    }
     let email_normalized = normalize_email(email).map_err(RegistrationError::InvalidInput)?;
     let username_normalized =
         normalize_username(username).map_err(RegistrationError::InvalidInput)?;
@@ -64,8 +69,8 @@ pub async fn create_pending_account(
 
     let mut transaction = pool.begin().await.map_err(RegistrationError::from)?;
     let inserted_user = sqlx::query_scalar::<_, String>(
-        "INSERT INTO app_users (email_normalized, password_hash) \
-         VALUES ($1, $2) RETURNING id::text",
+        "INSERT INTO app_users (email_normalized, password_hash, age_16_plus_confirmed_at) \
+         VALUES ($1, $2, now()) RETURNING id::text",
     )
     .bind(&email_normalized)
     .bind(password_hash)

@@ -1,5 +1,16 @@
 # Test and command evidence
 
+## Phase 2 signup age confirmation
+
+| Check | Result |
+|---|---|
+| API client generation, drift check, and strict typecheck; web and mobile typecheck; web lint and production build; `git diff --check` | Exit 0. The generated register request and web signup both require the confirmation field. |
+| `cargo test --workspace --offline`, `cargo fmt --all -- --check`, and strict Clippy | Exit 0. All 14 Rust tests passed after rerunning an initial Windows executable-lock failure sequentially. |
+| `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` on disposable PostgreSQL 18 | Exit 0. Missing or false confirmation produces a validation error and no account. Eligible registration saves the declaration timestamp, private profile, and outbox entry. Duplicate registration still returns the generic acknowledgement. |
+| Production-mode Next.js with Rust and PostgreSQL 18 | Exit 0. Signup through the web rewrite returned 422, 400, and 202 for missing, false, and true declarations respectively. The web session regression passed. The disposable stack shut down. |
+| Browser interaction and screenshots | Verified the checkbox is unchecked and required by default, toggles with Space, and shows keyboard focus. Reviewed the full desktop form and the 390×844 mobile viewport. |
+
+
 ## Phase 2 TypeScript identity client
 
 | Check | Result |

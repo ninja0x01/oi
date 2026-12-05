@@ -294,6 +294,7 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         " NewPerson@Example.com ",
         "New.Creator",
         "a long and sufficiently private passphrase".to_owned(),
+        true,
         &pepper,
         &[42_u8; 32],
     )
@@ -311,8 +312,8 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
     .expect("transactional email is queued");
     assert!(queued_code.is_some_and(|value| value.len() > 6));
 
-    let registered_state: (String, String) = sqlx::query_as(
-        "SELECT u.account_status, p.visibility FROM app_users u \
+    let registered_state: (String, String, bool) = sqlx::query_as(
+        "SELECT u.account_status, p.visibility, u.age_16_plus_confirmed_at IS NOT NULL FROM app_users u \
          JOIN profiles p ON p.user_id = u.id WHERE u.id = $1::uuid",
     )
     .bind(&registered.user_id)
@@ -321,7 +322,7 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
     .expect("registered account and profile are available");
     assert_eq!(
         registered_state,
-        ("pending_contact".into(), "private".into())
+        ("pending_contact".into(), "private".into(), true)
     );
 
     let duplicate_email = registration::create_pending_account(
@@ -329,6 +330,7 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         "NEWPERSON@example.com",
         "another.name",
         "another long and sufficiently private passphrase".to_owned(),
+        true,
         &pepper,
         &[42_u8; 32],
     )
@@ -343,6 +345,7 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         "different@example.com",
         "NEW.CREATOR",
         "another long and sufficiently private passphrase".to_owned(),
+        true,
         &pepper,
         &[42_u8; 32],
     )
@@ -369,6 +372,35 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         Arc::<[u8]>::from(vec![42_u8; 32]),
         Arc::<[u8]>::from(vec![43_u8; 32]),
     );
+    let mut unconfirmed = serde_json::json!({
+        "email": "unconfirmed@example.com",
+        "username": "unconfirmed",
+        "password": "a separate and sufficiently private passphrase"
+    });
+    for expected in [StatusCode::UNPROCESSABLE_ENTITY, StatusCode::BAD_REQUEST] {
+        let response = api
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/auth/register")
+                    .header("content-type", "application/json")
+                    .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                    .body(Body::from(unconfirmed.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .expect("unconfirmed registration returns a validation error");
+        assert_eq!(response.status(), expected);
+        unconfirmed["confirms_age_16_plus"] = serde_json::json!(false);
+    }
+    let unconfirmed_user: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM app_users WHERE email_normalized = 'unconfirmed@example.com')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(!unconfirmed_user);
     let register_response = api
         .clone()
         .oneshot(
@@ -381,7 +413,8 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
                     serde_json::to_vec(&serde_json::json!({
                         "email": "ApiPerson@Example.com",
                         "username": "Api.Person",
-                        "password": "a separate and sufficiently private passphrase"
+                        "password": "a separate and sufficiently private passphrase",
+                        "confirms_age_16_plus": true
                     }))
                     .unwrap(),
                 ))
@@ -1345,7 +1378,8 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
                     serde_json::to_vec(&serde_json::json!({
                         "email": "apiperson@example.com",
                         "username": "different.handle",
-                        "password": "another sufficiently private long passphrase"
+                        "password": "another sufficiently private long passphrase",
+                        "confirms_age_16_plus": true
                     }))
                     .unwrap(),
                 ))

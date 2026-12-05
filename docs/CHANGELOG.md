@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 2 signup age confirmation
+
+- New email registrations require an affirmative 16+ declaration. Rust rejects unconfirmed requests and records the declaration timestamp without collecting a birth date.
+
 ## Phase 2 TypeScript identity client
 
 - Added repeatable TypeScript generation from the Rust API contract and connected the typed client to the web login bridge.

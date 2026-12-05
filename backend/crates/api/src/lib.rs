@@ -148,6 +148,8 @@ struct RegisterRequest {
     email: String,
     username: String,
     password: String,
+    /// The registrant must confirm that they are at least 16 years old.
+    confirms_age_16_plus: bool,
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -267,6 +269,7 @@ async fn register(
         &request.email,
         &request.username,
         request.password,
+        request.confirms_age_16_plus,
         &pepper,
         &outbox_key,
     )
@@ -276,7 +279,7 @@ async fn register(
         Err(RegistrationError::Conflict) => {
             generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE)
         }
-        Err(RegistrationError::InvalidInput(_)) => {
+        Err(RegistrationError::InvalidInput(_) | RegistrationError::AgeConfirmationRequired) => {
             generic_response(StatusCode::BAD_REQUEST, "Invalid registration request.")
         }
         Err(_) => {

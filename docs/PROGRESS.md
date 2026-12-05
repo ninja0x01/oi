@@ -7,6 +7,8 @@ Updated 2026-12-06 (Asia/Calcutta).
 
 One of eight Phase 2 exit gates is verified at the documented scope. See the acceptance status in `PHASE_2_PLAN.md` for the seven open gates and their dependencies.
 
+The global product minimum is 16. New email registrations self-declare age eligibility. Age verification, minor safeguards, and jurisdiction-specific launch approval remain open.
+
 ## Status legend
 - `DONE` = acceptance criteria verified with recorded evidence.
 - `IN PROGRESS` = work exists but one or more checks/criteria remain.
