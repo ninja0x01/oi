@@ -1,5 +1,13 @@
 # Test and command evidence
 
+## Phase 2 particle animation and device management
+
+| Check | Result |
+|---|---|
+| `npm run build --workspace @oi/web`, `npm run typecheck --workspace @oi/web`, `npm run lint --workspace @oi/web`, `git diff --check` | Exit 0. The build generated the active devices page and its API routes. |
+| `node apps/web/tests/session-http.mjs` against Next.js, Rust, and disposable PostgreSQL 18 with two verified accounts | Exit 0 after running the HTTP tests before browser sign-in. Covered private device lists, cross-account and cross-origin rejection, revoking another session, and loss of the revoked device’s access and refresh credentials. Earlier attempts hit an extra session from overlapping browser QA and a transient sign-in service response. |
+| Browser screenshots and interaction | Captured scattered, intermediate, and settled particles. Checked the settled signup layout at 390×844. On the device settings page, reviewed two sessions at 1280×720 and 390×844, signed out the second browser, and confirmed only the current session remained after reload. Reduced motion is handled in code. The in-app browser’s media emulation was unavailable for a separate reduced-motion capture. |
+
 Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspection, not inferred outcomes.
 
 ## Phase 2 web session milestone

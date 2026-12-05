@@ -43,3 +43,5 @@ Obsidian `#101114`; white `#FFFFFF`; cloud `#F5F6F8`; electric blue `#2563EB`; s
 
 ## Visual QA protocol
 Capture reference-like viewport sizes, inspect screenshots against layout, spacing, typography, color, shape, imagery, hierarchy and navigation, and test themes and responsive widths. Save observations and corrections in `VISUAL_QA.md`. The current collection screens were qualitatively compared; screenshots are not persisted and no similarity score is reported.
+
+The auth logo particles gather once into the supplied mark over 1.85 seconds. The finished mark remains still. Reduced-motion settings display the finished mark immediately.

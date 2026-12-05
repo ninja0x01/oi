@@ -43,7 +43,8 @@ function isWebOrigin(url: URL) {
     && (url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.hostname)));
 }
 
-type ApiPath = "auth/login" | "auth/logout" | "auth/refresh" | "me/profile";
+type ApiPath = "auth/login" | "auth/logout" | "auth/refresh" | "me/profile"
+  | "auth/sessions" | `auth/sessions/${string}`;
 
 export async function identityRequest(path: ApiPath, init?: RequestInit) {
   const url = new URL(process.env.OI_API_ORIGIN?.trim() || "http://127.0.0.1:8080");

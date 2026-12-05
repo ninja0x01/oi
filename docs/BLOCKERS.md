@@ -13,4 +13,4 @@ Updated 2026-12-05 (Asia/Calcutta).
 | Provider setup and age policy are outstanding | Phone verification and Google/Apple sign-in need provider configuration. Age-appropriate onboarding needs the intended launch jurisdictions and an approved age policy. | Continue independent Phase 2 work. Confirm provider settings and age policy before accepting the affected flows. |
 | Composite board only, no individual screen sources | Precise source dimensions/assets for nine screens cannot be extracted from separate files. | Use qualitative observations; request separate originals only if a later comparison needs them. |
 
-No user decision is currently required; independent scaffold and implementation work can continue.
+Phase 2 closure requires configured providers for live delivery and provider sign-in, the intended launch jurisdictions, and an approved age policy. Independent Phase 2 implementation can continue.

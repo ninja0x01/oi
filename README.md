@@ -19,7 +19,7 @@ Phase 1 scaffolding and collection UI are documented in `docs/PROGRESS.md`. Phas
 
 Run the web app and Rust API separately. Set `OI_WEB_ORIGIN` to the exact public web origin in production. Local development accepts its loopback origin. `OI_API_ORIGIN` defaults to `http://127.0.0.1:8080` and must agree at web build time and runtime for registration and sessions to use the same API. Set `OI_API_BIND` on the Rust process to use another listener, such as `127.0.0.1:18084` for local testing. The browser session routes use Secure cookies. Use HTTPS for non-loopback web origins.
 
-Run `node apps/web/tests/session-http.mjs` against an isolated local stack. Supply `OI_TEST_WEB_ORIGIN` and `OI_TEST_EMAIL`, `OI_TEST_PASSWORD`, and `OI_TEST_USERNAME` for a disposable verified test profile. The check creates, rotates, and revokes a real test session.
+Run `node apps/web/tests/session-http.mjs` against an isolated local stack. Supply `OI_TEST_WEB_ORIGIN` and `OI_TEST_EMAIL`, `OI_TEST_PASSWORD`, and `OI_TEST_USERNAME` for a disposable verified test profile. Supply `OI_TEST_OTHER_EMAIL` and `OI_TEST_OTHER_PASSWORD` for a second verified account to exercise cross-account device authorization. The check creates, rotates, and revokes real test sessions.
 
 From the repository root:
 
@@ -55,5 +55,6 @@ Copy `.env.example` to an untracked `.env` and fill local values before starting
 - `phase-1/ui` — design system and existing UI/reference alignment
 - `phase-2/ui` — authentication design and shared OI branding
 - `phase-2/frontend` — web/mobile onboarding and client integration
+- `phase-3/planning` — feed and relationship design ahead of the Phase 2 acceptance gate
 
 Push verified work to its relevant branch. Merge into `main` after integration checks; do not force-push shared branches.

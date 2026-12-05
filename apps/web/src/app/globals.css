@@ -37,6 +37,13 @@
 .account-card .auth-submit,.account-card .auth-message{font-size:.875rem}
 .account-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
 .account-controls>.auth-message{flex-basis:100%}
+.device-card { width: min(560px, calc(100% - 32px)); }
+.device-link { margin-bottom: 10px; }
+.device-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.device-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 14px 0; border-top: 1px solid var(--brand-border); }
+.device-list h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; overflow-wrap: anywhere; font-size: 1rem; font-weight: 650; }
+.device-list h2 span { padding: 3px 8px; border-radius: 999px; background: var(--brand-tint); color: var(--brand-cobalt); font-size: .75rem; }
+.device-list p { margin: 4px 0 0; color: var(--brand-muted); font-size: .8125rem; }
 .account-secondary{min-height:44px;padding:0 16px;border:1px solid var(--brand-border);border-radius:12px;background:var(--brand-tint);color:var(--brand-cobalt);font-size:.875rem;font-weight:650;cursor:pointer}
 .account-details{margin:0 0 20px}
 .account-details div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:12px 0;border-bottom:1px solid var(--line)}

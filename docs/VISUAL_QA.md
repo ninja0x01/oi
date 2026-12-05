@@ -1,5 +1,10 @@
 # Visual QA log
 
+## Particle assembly and active devices
+
+- Reloaded signup and captured the logo starting as scattered cobalt particles and settling into the supplied OI mark. Checked the settled layout at phone width against the auth composition. Motion runs once before the artwork becomes still.
+- Reviewed the active devices page at desktop and phone widths. The layout follows the reference’s grouped settings rows with a clear current-device label and a separate sign-out action for other sessions. The browser showed the sign-out status and retained the updated list after reload.
+
 ## Reference inspection
 - File: `docs/references/welcome page.png` (1920×1080 composite board).
 - Inspected all nine labeled screens: collection welcome/list, friend location map, chats, explore masonry, profile, settings, and main feed.

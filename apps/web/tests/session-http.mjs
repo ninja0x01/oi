@@ -5,6 +5,8 @@ const origin = process.env.OI_TEST_WEB_ORIGIN;
 const email = process.env.OI_TEST_EMAIL;
 const password = process.env.OI_TEST_PASSWORD;
 const username = process.env.OI_TEST_USERNAME;
+const otherEmail = process.env.OI_TEST_OTHER_EMAIL;
+const otherPassword = process.env.OI_TEST_OTHER_PASSWORD;
 assert.ok(origin && email && password && username, "Set the four OI_TEST variables");
 assert.ok(["localhost", "127.0.0.1"].includes(new URL(origin).hostname), "Use a local test stack");
 
@@ -27,6 +29,16 @@ function updateProfile(body, cookie, requestOrigin = origin) {
     headers,
     body: JSON.stringify(body),
   });
+}
+
+function devices(cookie) {
+  return fetch(`${origin}/api/web/devices`, { headers: cookie ? { Cookie: cookie } : {} });
+}
+
+function revokeDevice(id, cookie, requestOrigin = origin) {
+  const headers = { Origin: requestOrigin };
+  if (cookie) headers.Cookie = cookie;
+  return fetch(`${origin}/api/web/devices/${id}`, { method: "DELETE", headers });
 }
 
 async function account(cookie) {
@@ -75,6 +87,39 @@ assert.equal((await updateProfile({ ...edits, display_name: "x".repeat(61) }, in
 assert.equal((await updateProfile(edits, initial.access)).status, 204);
 assert.ok((await account(initial.access)).includes(edits.display_name));
 
+assert.equal((await devices()).status, 401);
+const otherDevice = readSession(await post("login", { body: { email, password } }));
+const devicePage = await fetch(`${origin}/account/devices`, { headers: { Cookie: initial.access } });
+assert.equal(devicePage.status, 200);
+assert.match(devicePage.headers.get("cache-control"), /no-store/);
+assert.match(await devicePage.text(), /This device/);
+const deviceResponse = await devices(initial.access);
+assert.equal(deviceResponse.status, 200);
+assert.equal(deviceResponse.headers.get("cache-control"), "no-store");
+const { devices: listed } = await deviceResponse.json();
+assert.equal(listed.length, 2);
+assert.equal(listed.filter((device) => device.current).length, 1);
+const other = listed.find((device) => !device.current);
+assert.equal(other.device_label, "Web browser");
+if (otherEmail || otherPassword) {
+  assert.ok(otherEmail && otherPassword && otherEmail !== email, "Use a separate verified test account");
+  const stranger = readSession(await post("login", { body: { email: otherEmail, password: otherPassword } }));
+  const { devices: strangerDevices } = await (await devices(stranger.access)).json();
+  const strangerId = strangerDevices.find((device) => device.current).session_id;
+  assert.ok(listed.every((device) => device.session_id !== strangerId));
+  assert.equal((await revokeDevice(strangerId, initial.access)).status, 404);
+  assert.equal((await devices(stranger.access)).status, 200);
+  assert.equal((await post("logout", { cookie: stranger.refresh })).status, 204);
+}
+assert.equal((await revokeDevice(other.session_id)).status, 401);
+assert.equal((await revokeDevice(other.session_id, initial.access, "https://unrelated.invalid")).status, 403);
+assert.equal((await revokeDevice("not-a-session-id", initial.access)).status, 404);
+assert.equal((await revokeDevice(other.session_id, initial.access)).status, 204);
+assert.equal((await devices(otherDevice.access)).status, 401);
+assert.equal((await post("refresh", { cookie: otherDevice.refresh })).status, 401);
+assert.equal((await revokeDevice(other.session_id, initial.access)).status, 404);
+assert.equal((await (await devices(initial.access)).json()).devices.length, 1);
+
 const resumed = readSession(await post("refresh", { cookie: initial.refresh }));
 assert.ok(resumed.access !== initial.access && resumed.refresh !== initial.refresh, "Refresh rotates both credentials");
 assert.ok((await account(resumed.access)).includes(`@${username}`));
@@ -86,4 +131,4 @@ assert.equal(signedOut.status, 204);
 assert.equal(signedOut.headers.getSetCookie().filter((cookie) => /Max-Age=0/i.test(cookie)).length, 2);
 assert.match(await account(resumed.access), /sign in to view your account/i);
 assert.equal((await updateProfile(edits, resumed.access)).status, 401);
-console.log("Web sign-in, cookie scope, profile reads and updates, renewal, and sign-out checks passed.");
+console.log("Web sign-in, cookie scope, profile edits, device visibility and revocation, renewal, and sign-out checks passed.");

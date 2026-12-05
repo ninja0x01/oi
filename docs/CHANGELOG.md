@@ -1,5 +1,11 @@
 # Changelog
 
+## Phase 2 logo motion and devices
+
+- Animate the auth particles assembling into the OI logo. Honor reduced-motion settings.
+- Add web account controls to view current and other signed-in devices and revoke other sessions through the Rust API.
+- Draft the Phase 3 relationship and feed sequence and acceptance checks.
+
 ## OI palette refinement
 
 - Matched the welcome, sign-in, signup, and verification backgrounds to the logo’s warm paper. Applied its exact cobalt to the auth artwork, headings, and buttons.
