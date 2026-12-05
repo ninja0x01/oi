@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-05 — Phase 2 password reset
+- Added generic reset-request and confirmation routes. Reset codes share the expiring, five-attempt HMAC challenge store and encrypted email outbox, with per-account cooldown/hourly cap and a network rate limit.
+- Successful confirmation updates the Argon2id password hash and revokes all account sessions atomically. Database integration covers known/unknown response parity, code delivery, one-time use, password replacement, and session revocation. Account recovery and MFA remain unimplemented.
+
 ## 2026-12-05 — Phase 2 login and session lifecycle
 - Added verified-account login with generic invalid-credential responses and network-prefix abuse limits.
 - Added 256-bit opaque access/refresh tokens with SHA-256 hashed storage, 15-minute access and 30-day refresh expiry, rotation, replay-triggered session-family revocation, logout, authenticated device-session listing, and owner-scoped device revocation. Token-bearing API responses set `Cache-Control: no-store`; a valid dummy Argon2 hash is warmed at startup for unknown-user login checks.

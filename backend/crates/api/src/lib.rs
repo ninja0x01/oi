@@ -87,6 +87,11 @@ fn application_with_state(state: AppState) -> Router {
         .route("/api/v1/auth/login", post(login))
         .route("/api/v1/auth/refresh", post(refresh_session))
         .route("/api/v1/auth/logout", post(logout_session))
+        .route("/api/v1/auth/password-reset", post(request_password_reset))
+        .route(
+            "/api/v1/auth/password-reset/confirm",
+            post(confirm_password_reset),
+        )
         .route("/api/v1/auth/sessions", get(list_device_sessions))
         .route(
             "/api/v1/auth/sessions/{session_id}",
@@ -140,6 +145,18 @@ struct TokenRequest {
     refresh_token: String,
 }
 
+#[derive(Deserialize)]
+struct PasswordResetRequest {
+    email: String,
+}
+
+#[derive(Deserialize)]
+struct PasswordResetConfirmRequest {
+    email: String,
+    code: String,
+    new_password: String,
+}
+
 #[derive(Serialize)]
 struct SessionResponse {
     message: &'static str,
@@ -160,6 +177,8 @@ const GENERIC_REGISTRATION_MESSAGE: &str =
     "If the details can be registered, an email with next steps will be sent.";
 const GENERIC_VERIFICATION_MESSAGE: &str =
     "If the account and code are valid, email verification is complete.";
+const GENERIC_PASSWORD_RESET_MESSAGE: &str =
+    "If the account and code are eligible, the requested action is complete.";
 
 async fn register(
     State(state): State<AppState>,
@@ -288,6 +307,71 @@ async fn logout_session(
         Err(_) => {
             tracing::warn!("session logout failed");
             StatusCode::SERVICE_UNAVAILABLE
+        }
+    }
+}
+
+async fn request_password_reset(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Json(request): Json<PasswordResetRequest>,
+) -> (StatusCode, Json<AuthResponse>) {
+    let (Some(pepper), Some(outbox_key), Some(rate_key)) =
+        (state.otp_pepper, state.outbox_key, state.rate_limit_key)
+    else {
+        return service_unavailable();
+    };
+    match rate_limit::check(&state.pool, peer.ip(), "password_reset", &rate_key, 5, 600).await {
+        Ok(true) => {}
+        Ok(false) => return generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE),
+        Err(_) => {
+            tracing::warn!("password reset rate limit check failed");
+            return service_unavailable();
+        }
+    }
+    match verification::request_password_reset(&state.pool, &request.email, &pepper, &outbox_key)
+        .await
+    {
+        Ok(_) => generic_response(StatusCode::ACCEPTED, GENERIC_REGISTRATION_MESSAGE),
+        Err(_) => {
+            tracing::warn!("password reset request failed");
+            service_unavailable()
+        }
+    }
+}
+
+async fn confirm_password_reset(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Json(request): Json<PasswordResetConfirmRequest>,
+) -> (StatusCode, Json<AuthResponse>) {
+    let (Some(pepper), Some(rate_key)) = (state.otp_pepper, state.rate_limit_key) else {
+        return service_unavailable();
+    };
+    if crate::identity::validate_password(&request.new_password).is_err() {
+        return generic_response(StatusCode::BAD_REQUEST, "Invalid password reset request.");
+    }
+    match rate_limit::check(&state.pool, peer.ip(), "password_reset", &rate_key, 5, 600).await {
+        Ok(true) => {}
+        Ok(false) => return generic_response(StatusCode::ACCEPTED, GENERIC_PASSWORD_RESET_MESSAGE),
+        Err(_) => {
+            tracing::warn!("password reset confirmation rate limit check failed");
+            return service_unavailable();
+        }
+    }
+    match verification::reset_password_with_code(
+        &state.pool,
+        &request.email,
+        &request.code,
+        request.new_password,
+        &pepper,
+    )
+    .await
+    {
+        Ok(_) => generic_response(StatusCode::ACCEPTED, GENERIC_PASSWORD_RESET_MESSAGE),
+        Err(_) => {
+            tracing::warn!("password reset confirmation failed");
+            service_unavailable()
         }
     }
 }

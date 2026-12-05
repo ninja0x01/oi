@@ -54,6 +54,11 @@ Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspect
 | Phase 2 sessions `cargo test --workspace --offline` | PASS, exit 0; twelve unit tests pass, including dummy Argon2 PHC validation and high-entropy token hashing. |
 | Phase 2 sessions `cargo clippy --workspace --all-targets --offline -- -D warnings` | PASS, exit 0. |
 | Phase 2 sessions `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` | PASS, exit 0 against disposable PostgreSQL 18; verified session migration, generic unknown login rejection using the warmed dummy Argon2 hash, valid login with `Cache-Control: no-store`, hashed opaque credentials, authenticated session listing, refresh rotation, replay-triggered session-family revocation, owner-scoped device revocation, logout, existing rate limits and transactional fake-mail delivery. Cluster stopped and removed. |
+| Phase 2 recovery `cargo fmt --all -- --check` | PASS, exit 0. |
+| Phase 2 recovery `cargo check --workspace --offline` | PASS, exit 0. |
+| Phase 2 recovery `cargo test --workspace --offline` | PASS, exit 0; twelve unit tests pass. |
+| Phase 2 recovery `cargo clippy --workspace --all-targets --offline -- -D warnings` | PASS, exit 0. |
+| Phase 2 recovery `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` | PASS, exit 0 against disposable PostgreSQL 18; validated migration 0005, same response for unknown/known reset requests, queued and fake-delivered reset code, one-time reset confirmation/replay rejection, password replacement, session revocation, and existing login/outbox/rate-limit flows. A prior run found the SQL boolean projection returned an allowed response at counter 21; the limiter now returns the updated counter and compares it in Rust. Cluster stopped and removed. |
 | Phase 2 session push and remote verification | PASS, exit 0; commit `060d539` pushed to `phase-2/backend` and `phase-2/security`, then fast-forwarded and pushed to `main`. `git ls-remote --heads origin main phase-2/backend phase-2/security phase-1/ui phase-2/frontend` confirmed main/backend/security at `060d539`, UI/frontend at `eb5d438`. |
 | `rustup component add rustfmt clippy` | PASS, exit 0. |
 | `docker info --format '{{.ServerVersion}}'` | BLOCKED, exit 1: Docker CLI cannot connect to Docker Desktop Linux engine named pipe (daemon unavailable). |
@@ -74,4 +79,4 @@ The current root route renders the collection welcome state. Browser checks at d
 
 ## Pending
 
-Phase 2: SMTP delivery check, password recovery/MFA, profile/privacy authorization, onboarding web/mobile clients and secure client credential storage, plus broader authorization/interaction tests. Infrastructure and project-wide follow-ups: Docker daemon/service health, online Expo dependency validation, security/static checks, direct comparison with individual reference screens, theme/accessibility checks, mobile native build, real local photography assets, and saved screenshot evidence.
+Phase 2: SMTP delivery check, account recovery/MFA, profile/privacy authorization, onboarding web/mobile clients and secure client credential storage, plus broader authorization/interaction tests. Infrastructure and project-wide follow-ups: Docker daemon/service health, online Expo dependency validation, security/static checks, direct comparison with individual reference screens, theme/accessibility checks, mobile native build, real local photography assets, and saved screenshot evidence.

@@ -779,6 +779,184 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         .expect("over-limit verification request responds");
     assert_eq!(rate_limited.status(), StatusCode::TOO_MANY_REQUESTS);
 
+    let pre_reset_login = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": delivery_email,
+                        "password": "a separate and sufficiently private passphrase"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("pre-reset session can be created");
+    assert_eq!(pre_reset_login.status(), StatusCode::OK);
+    let pre_reset_body = to_bytes(pre_reset_login.into_body(), 4096).await.unwrap();
+    let pre_reset_json: serde_json::Value = serde_json::from_slice(&pre_reset_body).unwrap();
+    let pre_reset_access = pre_reset_json["session"]["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let unknown_reset = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/password-reset")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": "unknown@example.com"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("unknown reset request responds generically");
+    let known_reset = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/password-reset")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": delivery_email
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("known reset request responds generically");
+    assert_eq!(unknown_reset.status(), StatusCode::ACCEPTED);
+    assert_eq!(known_reset.status(), StatusCode::ACCEPTED);
+    let unknown_reset_body = to_bytes(unknown_reset.into_body(), 4096).await.unwrap();
+    let known_reset_body = to_bytes(known_reset.into_body(), 4096).await.unwrap();
+    assert_eq!(unknown_reset_body, known_reset_body);
+    assert!(
+        email_outbox::process_one(&pool, &mailer, &[42_u8; 32])
+            .await
+            .unwrap()
+    );
+    let reset_deliveries = mailer.0.lock().expect("capture lock is available").clone();
+    let reset_code = reset_deliveries.last().unwrap().1.clone();
+
+    let reset_response = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/password-reset/confirm")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": delivery_email,
+                        "code": reset_code,
+                        "new_password": "a newly chosen sufficiently private passphrase"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("password reset confirmation responds");
+    assert_eq!(reset_response.status(), StatusCode::ACCEPTED);
+    let reset_body = to_bytes(reset_response.into_body(), 4096).await.unwrap();
+    assert!(
+        !String::from_utf8(reset_body.to_vec())
+            .unwrap()
+            .contains(&reset_code)
+    );
+    let replayed_reset = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/password-reset/confirm")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": delivery_email,
+                        "code": reset_code,
+                        "new_password": "a different and sufficiently private passphrase"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("replayed password-reset code has a generic response");
+    assert_eq!(replayed_reset.status(), StatusCode::ACCEPTED);
+    let stale_session = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/auth/sessions")
+                .header("authorization", format!("Bearer {pre_reset_access}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect("password reset revokes sessions");
+    assert_eq!(stale_session.status(), StatusCode::UNAUTHORIZED);
+
+    let old_password_login = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": delivery_email,
+                        "password": "a separate and sufficiently private passphrase"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("old password no longer authenticates");
+    assert_eq!(old_password_login.status(), StatusCode::UNAUTHORIZED);
+    let new_password_login = api
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .extension(ConnectInfo("127.0.0.1:3000".parse::<SocketAddr>().unwrap()))
+                .body(Body::from(
+                    serde_json::to_vec(&serde_json::json!({
+                        "email": delivery_email,
+                        "password": "a newly chosen sufficiently private passphrase"
+                    }))
+                    .unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .expect("new password authenticates");
+    assert_eq!(new_password_login.status(), StatusCode::OK);
+
     let duplicate_response = api
         .oneshot(
             Request::builder()

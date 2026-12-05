@@ -100,10 +100,10 @@ impl VerificationEmailSender for SmtpVerificationSender {
             let email = Message::builder()
                 .from(self.sender.clone())
                 .to(recipient)
-                .subject("Your OI verification code")
+                .subject("Your OI security code")
                 .header(ContentType::TEXT_PLAIN)
                 .body(format!(
-                    "Your OI verification code is {code}. It expires in 10 minutes. If you did not request this, you can ignore this email."
+                    "Your OI account security code is {code}. It expires in 10 minutes. Use it only for the account action you requested. If you did not request this, you can ignore this email."
                 ))
                 .map_err(|_| DeliveryError)?;
             self.transport

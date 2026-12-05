@@ -89,6 +89,8 @@ pub async fn create_pending_account(
                     RegistrationError::VerificationPepper(error)
                 }
                 VerificationError::Outbox(error) => RegistrationError::Outbox(error),
+                VerificationError::InvalidPassword(error) => RegistrationError::InvalidInput(error),
+                VerificationError::PasswordHashWorker => RegistrationError::PasswordHashWorker,
             })?;
     enqueue_verification_in_transaction(
         &mut transaction,

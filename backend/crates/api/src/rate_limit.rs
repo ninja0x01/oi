@@ -21,7 +21,7 @@ pub async fn check(
     window_seconds: i64,
 ) -> Result<bool, sqlx::Error> {
     let digest = subject_digest(peer, scope, key);
-    let allowed: bool = sqlx::query_scalar(
+    let request_count: i32 = sqlx::query_scalar(
         "INSERT INTO identity_rate_limits (scope, subject_digest, window_started_at, request_count) \
          VALUES ($1, $2, to_timestamp(floor(extract(epoch FROM now()) / $3) * $3), 1) \
          ON CONFLICT (scope, subject_digest) DO UPDATE SET \
@@ -29,12 +29,11 @@ pub async fn check(
              WHEN identity_rate_limits.window_started_at < EXCLUDED.window_started_at THEN 1 \
              ELSE identity_rate_limits.request_count + 1 END, \
            window_started_at = GREATEST(identity_rate_limits.window_started_at, EXCLUDED.window_started_at) \
-         RETURNING request_count <= $4",
+         RETURNING request_count",
     )
     .bind(scope)
     .bind(digest.as_slice())
     .bind(window_seconds as f64)
-    .bind(limit)
     .fetch_one(pool)
     .await?;
     if CLEANUP_COUNTER
@@ -47,7 +46,7 @@ pub async fn check(
         .execute(pool)
         .await?;
     }
-    Ok(allowed)
+    Ok(request_count <= limit)
 }
 
 pub fn decode_rate_limit_key(encoded: &str) -> Option<[u8; 32]> {
