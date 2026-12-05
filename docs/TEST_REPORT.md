@@ -41,8 +41,12 @@ Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspect
 | Phase 2 SMTP adapter | PASS, compiled through workspace check and Clippy with Lettre 0.11.25. STARTTLS is required by the configured transport. No SMTP server credentials are available, so delivery itself has not been exercised. |
 | `rustup component add rustfmt clippy` | PASS, exit 0. |
 | `docker info --format '{{.ServerVersion}}'` | BLOCKED, exit 1: Docker CLI cannot connect to Docker Desktop Linux engine named pipe (daemon unavailable). |
-| `git ls-remote --heads https://github.com/ninja0x01/oi.git` | PASS, exit 0; remote `main` exists at its initial README-only commit and was fetched before local project history is added. |
-| Local Git initialization and `git switch -c main --track origin/main` | PASS, exit 0; remote README/history preserved. Project snapshot has not been committed or pushed yet. |
+| `git diff --cached --check` | PASS, exit 0; staged whitespace checks clear. |
+| Staged secret-pattern scan and environment-file audit | PASS; common private-key/API-token patterns had no matches; only `.env.example` exists and it contains variable names with empty values. `.env`, `node_modules`, Rust `target`, and TypeScript build-info are ignored. |
+| `git ls-remote --heads https://github.com/ninja0x01/oi.git` and `git fetch origin main` | PASS, exit 0; found and preserved the pre-existing README-only `main` commit `4c856b0`. |
+| `git commit -m 'chore: import OI project with Phase 2 identity foundation'` | PASS, exit 0; created commit `eb5d438` with 65 project files (20,416 insertions). |
+| `git push --set-upstream origin main phase-2/backend phase-2/security phase-1/ui phase-2/frontend` | PASS, exit 0; pushed `main` and all four workstream branches. Each branch points at `eb5d438`; local tracking is configured. |
+| `git switch phase-2/backend` | PASS, exit 0; active development branch now tracks `origin/phase-2/backend`. |
 
 ## Visual and interaction evidence
 

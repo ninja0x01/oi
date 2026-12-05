@@ -14,8 +14,8 @@
 - Database integration tests exercise registration/verification/resend routes using a fake mailer. They do not validate real SMTP delivery; no SMTP credentials are configured. Seven unit tests, workspace check, formatting, and Clippy pass. IP-level throttling and transactional mail outbox remain open.
 
 ## 2026-12-05 — GitHub branch workflow
-- Initialized local Git against the existing GitHub `main` history and confirmed the remote contains only its README initial commit.
-- Added a branch map and push checklist for `phase-2/backend`, `phase-2/security`, `phase-1/ui`, and `phase-2/frontend`; project snapshot push is pending staged-content review.
+- Preserved the existing README-only remote `main` history, then pushed the full project import commit `eb5d438` to `main` and four workstream branches: `phase-2/backend`, `phase-2/security`, `phase-1/ui`, and `phase-2/frontend`.
+- Added a branch map and push checklist. Continued backend work is on `phase-2/backend`; merge to `main` after integration checks.
 
 ## 2026-12-05 — Phase 2 credential foundations
 - Started Phase 2 and added a dedicated phase plan with measurable acceptance gates and an ordered implementation sequence.

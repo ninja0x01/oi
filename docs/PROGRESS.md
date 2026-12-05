@@ -34,7 +34,7 @@ Updated 2026-12-05 (Asia/Calcutta).
 ## GitHub workflow
 | Item | State | Evidence / next action |
 |---|---|---|
-| Git history and remote branches | IN PROGRESS | Initialized local Git and fetched the existing remote `main` commit (README only). Preserve that commit, add the project snapshot, create the documented workstream branches, and push after reviewing the staged contents. |
+| Git history and remote branches | IN PROGRESS | Preserved the README-only remote `main`, pushed project import commit `eb5d438`, and confirmed `main`, `phase-2/backend`, `phase-2/security`, `phase-1/ui`, and `phase-2/frontend` track matching GitHub branches. Active local branch is `phase-2/backend`; continue committing and pushing verified changes there, then integrate to `main`. |
 
 ## Phase status
 Phase 1 is complete at its documented acceptance gates. Phase 2 is in progress; Phases 3–12 are NOT STARTED. No production authentication, security review, deployment, capacity claims, or production readiness are complete.
