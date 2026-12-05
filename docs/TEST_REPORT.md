@@ -54,6 +54,7 @@ Updated 2026-12-05 (Asia/Calcutta). Results below are actual environment inspect
 | Phase 2 sessions `cargo test --workspace --offline` | PASS, exit 0; twelve unit tests pass, including dummy Argon2 PHC validation and high-entropy token hashing. |
 | Phase 2 sessions `cargo clippy --workspace --all-targets --offline -- -D warnings` | PASS, exit 0. |
 | Phase 2 sessions `cargo test -p oi-api --test identity_schema --offline -- --ignored --nocapture` | PASS, exit 0 against disposable PostgreSQL 18; verified session migration, generic unknown login rejection using the warmed dummy Argon2 hash, valid login with `Cache-Control: no-store`, hashed opaque credentials, authenticated session listing, refresh rotation, replay-triggered session-family revocation, owner-scoped device revocation, logout, existing rate limits and transactional fake-mail delivery. Cluster stopped and removed. |
+| Phase 2 session push and remote verification | PASS, exit 0; commit `060d539` pushed to `phase-2/backend` and `phase-2/security`, then fast-forwarded and pushed to `main`. `git ls-remote --heads origin main phase-2/backend phase-2/security phase-1/ui phase-2/frontend` confirmed main/backend/security at `060d539`, UI/frontend at `eb5d438`. |
 | `rustup component add rustfmt clippy` | PASS, exit 0. |
 | `docker info --format '{{.ServerVersion}}'` | BLOCKED, exit 1: Docker CLI cannot connect to Docker Desktop Linux engine named pipe (daemon unavailable). |
 | `git diff --cached --check` | PASS, exit 0; staged whitespace checks clear. |
