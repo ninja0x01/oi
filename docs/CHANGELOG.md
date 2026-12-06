@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 3 account mutes
+
+- Added authenticated mute, unmute, and cursor-paginated settings endpoints in Rust. The Following feed applies the caller’s current mute preferences on every page.
+
 ## Phase 3 profile and Following layout
 
 - Added a centered profile header, a compact Following timeline, and mobile bottom navigation for the web routes.

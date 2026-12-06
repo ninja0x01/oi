@@ -191,6 +191,34 @@ async fn following_feed_pages_recheck_access_and_keep_timestamp_order() {
         ["Private second tie", "Private older"]
     );
     assert_eq!(feed_page(&api, &next_url, &viewer).await, second);
+    let private_mute = "/api/v1/me/mutes/feed.private.qa";
+    request(&api, "PUT", private_mute, Some(&viewer), ok).await;
+    assert_eq!(
+        feed_bodies(&feed_page(&api, &next_url, &viewer).await),
+        ["Public older"]
+    );
+    let private_post_id = second["posts"][0]["id"].as_str().unwrap();
+    request(
+        &api,
+        "GET",
+        &format!("/api/v1/posts/{private_post_id}"),
+        Some(&viewer),
+        StatusCode::OK,
+    )
+    .await;
+    request(&api, "DELETE", private_mute, Some(&viewer), ok).await;
+    assert_eq!(feed_page(&api, &next_url, &viewer).await, second);
+
+    let boundary_mute = "/api/v1/me/mutes/feed.public.qa";
+    request(&api, "PUT", boundary_mute, Some(&viewer), ok).await;
+    let without_boundary_author = feed_page(&api, &next_url, &viewer).await;
+    assert_eq!(without_boundary_author["posts"], second["posts"]);
+    assert!(without_boundary_author["next_cursor"].is_null());
+    assert_eq!(
+        feed_bodies(&feed_page(&api, feed, &viewer).await),
+        ["Viewer newest", "Private second tie", "Private older"]
+    );
+    request(&api, "DELETE", boundary_mute, Some(&viewer), ok).await;
     let last_url = format!("{feed}?cursor={}", second["next_cursor"].as_str().unwrap());
     let last = feed_page(&api, &last_url, &viewer).await;
     assert_eq!(feed_bodies(&last), ["Public older"]);
@@ -268,6 +296,105 @@ fn feed_bodies(page: &Value) -> Vec<&str> {
         .iter()
         .map(|post| post["body"].as_str().unwrap())
         .collect()
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated disposable PostgreSQL database; run explicitly with --ignored"]
+async fn mute_settings_are_owner_scoped_and_recheck_discoverability() {
+    let database_url = std::env::var("DATABASE_URL").expect("use a disposable PostgreSQL database");
+    let pool = database::connect_and_migrate(&database_url).await.unwrap();
+    let api = application(pool.clone());
+    let hash = identity::hash_password(TEST_PASSWORD).unwrap();
+    let viewer = account(&pool, "mute.viewer.qa", "public", &hash).await;
+    let private = account(&pool, "mute.private.qa", "private", &hash).await;
+    let list = "/api/v1/me/mutes";
+    let target = "/api/v1/me/mutes/mute.private.qa";
+    let follow = "/api/v1/me/follows/mute.private.qa";
+    let block = "/api/v1/me/blocks/mute.viewer.qa";
+    let ok = StatusCode::NO_CONTENT;
+    let empty = json!({"usernames":[],"next_after":null});
+
+    for (method, path) in [("GET", list), ("PUT", target), ("DELETE", target)] {
+        request(&api, method, path, None, StatusCode::UNAUTHORIZED).await;
+    }
+    for (method, path) in [
+        ("GET", "/api/v1/me/mutes?after=no..username"),
+        ("PUT", "/api/v1/me/mutes/no..username"),
+    ] {
+        request(&api, method, path, Some(&viewer), StatusCode::BAD_REQUEST).await;
+    }
+    request(&api, "PUT", follow, Some(&viewer), ok).await;
+    for path in [
+        target,
+        "/api/v1/me/mutes/missing.qa",
+        "/api/v1/me/mutes/mute.viewer.qa",
+    ] {
+        assert!(
+            request(&api, "PUT", path, Some(&viewer), ok)
+                .await
+                .is_empty()
+        );
+    }
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/follow-requests/mute.viewer.qa",
+        Some(&private),
+        ok,
+    )
+    .await;
+    assert_eq!(feed_page(&api, list, &viewer).await, empty);
+
+    tokio::join!(
+        request(&api, "PUT", target, Some(&viewer), ok),
+        request(&api, "PUT", target, Some(&viewer), ok)
+    );
+    let visible = json!({"usernames":["mute.private.qa"],"next_after":null});
+    assert_eq!(feed_page(&api, list, &viewer).await, visible);
+    assert_eq!(feed_page(&api, list, &private).await, empty);
+
+    request(&api, "PUT", block, Some(&private), ok).await;
+    assert_eq!(feed_page(&api, list, &viewer).await, empty);
+    request(&api, "DELETE", block, Some(&private), ok).await;
+    assert_eq!(feed_page(&api, list, &viewer).await, empty);
+    request(&api, "PUT", follow, Some(&viewer), ok).await;
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/follow-requests/mute.viewer.qa",
+        Some(&private),
+        ok,
+    )
+    .await;
+    assert_eq!(feed_page(&api, list, &viewer).await, visible);
+    request(&api, "DELETE", follow, Some(&viewer), ok).await;
+    request(&api, "DELETE", target, Some(&viewer), ok).await;
+    request(&api, "DELETE", target, Some(&viewer), ok).await;
+
+    sqlx::query(
+        "WITH new_users AS (
+            INSERT INTO app_users (email_normalized, password_hash, account_status, email_verified_at)
+            SELECT 'muted.' || to_char(i, 'FM00') || '@example.test', $1, 'active', now()
+            FROM generate_series(1, 51) i RETURNING id, email_normalized
+         ), new_profiles AS (
+            INSERT INTO profiles (user_id, username_normalized, visibility)
+            SELECT id, split_part(email_normalized, '@', 1), 'public' FROM new_users RETURNING user_id
+         )
+         INSERT INTO profile_mutes (muter_user_id, muted_user_id)
+         SELECT (SELECT user_id FROM profiles WHERE username_normalized = 'mute.viewer.qa'), user_id
+         FROM new_profiles",
+    )
+    .bind(&hash)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let first = feed_page(&api, list, &viewer).await;
+    assert_eq!(first["usernames"].as_array().unwrap().len(), 50);
+    assert_eq!(first["next_after"], "muted.50");
+    assert_eq!(
+        feed_page(&api, "/api/v1/me/mutes?after=muted.50", &viewer).await,
+        json!({"usernames":["muted.51"],"next_after":null})
+    );
 }
 
 #[tokio::test]

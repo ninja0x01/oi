@@ -53,6 +53,8 @@ Text posts are stored in PostgreSQL and exposed through `/api/v1/posts`. A uniqu
 
 The following feed reads PostgreSQL directly for each page. Eligible authors are the viewer and accounts the viewer currently follows with approval. Direct post reads and the feed share the active author and block predicates. Feed cursors use the original creation timestamp and post ID, so authorizing a later page never depends on fetching the boundary post or trusting a cached graph.
 
+`profile_mutes` stores caller-scoped account pairs and cascades when either account is deleted. The Following query filters accepted edges through the mute table before fetching posts. A separate settings query rechecks discoverability for each page. Direct post reads retain the existing visibility rules.
+
 The web password reset accepts same-origin JSON requests and forwards them to the Rust reset endpoints. It returns an empty, noncacheable response for accepted requests and confirmations. The page uses conditional wording because Rust returns the same response for valid and invalid codes. Rust owns challenge delivery, verification, expiry, and session revocation.
 
 PostgreSQL records the first email-verified transition from pending to active in the same transaction that consumes the code. The activation event stores the account ID and timestamp. Existing accounts retain their current state. Historical activation events are unavailable for accounts verified before this migration.

@@ -6,7 +6,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{AppState, identity::normalize_username, profile_actor, relationships};
+use crate::{AppState, identity::normalize_username, mutes, profile_actor, relationships};
 
 pub(super) fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::default()
@@ -14,10 +14,12 @@ pub(super) fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(list_follow_requests))
         .routes(routes!(accept_follow_request, reject_follow_request))
         .routes(routes!(remove_follower))
+        .routes(routes!(list_muted_accounts))
+        .routes(routes!(mute_account, unmute_account))
 }
 
 #[derive(Deserialize)]
-struct FollowRequestQuery {
+struct UsernamePageQuery {
     after: Option<String>,
 }
 
@@ -44,7 +46,7 @@ struct FollowRequestPage {
 async fn list_follow_requests(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(query): Query<FollowRequestQuery>,
+    Query(query): Query<UsernamePageQuery>,
 ) -> Result<Json<FollowRequestPage>, StatusCode> {
     let owner = profile_actor(&state, &headers).await?;
     let after = query
@@ -197,6 +199,99 @@ async fn remove_follower(
     let actor = profile_actor(&state, &headers).await?;
     let username = valid_username(&username)?;
     relationships::remove_incoming_follow(&state.pool, &actor, &username, false)
+        .await
+        .map_err(relationship_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+struct MutedAccountPage {
+    #[schema(max_items = 50)]
+    usernames: Vec<String>,
+    #[schema(required = true)]
+    next_after: Option<String>,
+}
+
+#[utoipa::path(
+    get, path = "/api/v1/me/mutes", tag = "Relationships",
+    summary = "List the caller’s currently visible muted accounts",
+    security(("access_token" = [])),
+    params(("after" = Option<String>, Query, description = "Use the previous page’s next_after value")),
+    responses(
+        (status = 200, description = "Muted accounts currently visible to the caller", body = MutedAccountPage),
+        (status = 400, description = "Invalid cursor"),
+        (status = 401, description = "Valid access token required"),
+        (status = 503, description = "Service unavailable")
+    )
+)]
+async fn list_muted_accounts(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<UsernamePageQuery>,
+) -> Result<Json<MutedAccountPage>, StatusCode> {
+    let actor = profile_actor(&state, &headers).await?;
+    let after = query.after.as_deref().map(valid_username).transpose()?;
+    let mut usernames =
+        mutes::list_visible(&state.pool, &actor, after.as_deref().unwrap_or_default())
+            .await
+            .map_err(relationship_error)?;
+    let next_after = if usernames.len() > mutes::MUTE_PAGE_SIZE {
+        usernames.truncate(mutes::MUTE_PAGE_SIZE);
+        usernames.last().cloned()
+    } else {
+        None
+    };
+    Ok(Json(MutedAccountPage {
+        usernames,
+        next_after,
+    }))
+}
+
+#[utoipa::path(
+    put, path = "/api/v1/me/mutes/{username}", tag = "Relationships",
+    summary = "Mute an account in the caller’s following feed",
+    security(("access_token" = [])),
+    params(("username" = String, Path)),
+    responses(
+        (status = 204, description = "Generic acknowledgement"),
+        (status = 400, description = "Invalid username"),
+        (status = 401, description = "Valid access token required"),
+        (status = 503, description = "Service unavailable")
+    )
+)]
+async fn mute_account(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(username): Path<String>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = profile_actor(&state, &headers).await?;
+    let username = valid_username(&username)?;
+    mutes::mute(&state.pool, &actor, &username)
+        .await
+        .map_err(relationship_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    delete, path = "/api/v1/me/mutes/{username}", tag = "Relationships",
+    summary = "Remove a mute from the caller’s following feed",
+    security(("access_token" = [])),
+    params(("username" = String, Path)),
+    responses(
+        (status = 204, description = "Generic acknowledgement"),
+        (status = 400, description = "Invalid username"),
+        (status = 401, description = "Valid access token required"),
+        (status = 503, description = "Service unavailable")
+    )
+)]
+async fn unmute_account(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(username): Path<String>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = profile_actor(&state, &headers).await?;
+    let username = valid_username(&username)?;
+    mutes::unmute(&state.pool, &actor, &username)
         .await
         .map_err(relationship_error)?;
     Ok(StatusCode::NO_CONTENT)

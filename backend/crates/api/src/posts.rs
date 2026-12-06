@@ -136,8 +136,12 @@ pub(super) async fn following(
         " FROM (
              SELECT $1::uuid AS user_id
              UNION ALL
-             SELECT followed_user_id FROM profile_follows
-             WHERE follower_user_id = $1::uuid AND accepted_at IS NOT NULL
+             SELECT f.followed_user_id FROM profile_follows f
+             WHERE f.follower_user_id = $1::uuid AND f.accepted_at IS NOT NULL
+               AND NOT EXISTS (
+                   SELECT 1 FROM profile_mutes m
+                   WHERE m.muter_user_id = f.follower_user_id AND m.muted_user_id = f.followed_user_id
+               )
          ) eligible
          JOIN posts post ON post.author_user_id = eligible.user_id",
         " AND post.archived_at IS NULL

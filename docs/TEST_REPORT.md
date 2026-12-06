@@ -1,5 +1,16 @@
 # Test and command evidence
 
+## Phase 3 backend mute checks
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace --locked --offline` | Exit 0, 14 tests passed. Updated the OpenAPI regression for the mute endpoints and the viewer-specific public profile fields. |
+| `cargo test -p oi-api --locked --offline --test relationships --test identity_schema -- --ignored --nocapture` on disposable PostgreSQL 18 | Exit 0, five tests passed. Checked authenticated owner-only mute settings, retry deduplication, discoverability changes, a 51-account list across two pages, and feed reads using cursors issued before muting. The final cursor assertion verifies that the next cursor disappears when no visible row remains. |
+| `cargo fmt --all -- --check` and `cargo clippy -p oi-api --all-targets --locked --offline -- -D warnings` | Exit 0. |
+| `npm run generate --workspace @oi/api-client` and `npm run check:generated --workspace @oi/api-client` | Exit 0. The shared API contract includes the three mute operations. |
+| `docker compose -f infrastructure/docker/compose.yaml config --quiet` | Exit 0 with disposable environment values. The initial invocation correctly required the unset PostgreSQL and Redis settings. |
+| `docker info --format '{{.ServerVersion}}'` | Exit 1. The Docker Desktop Linux engine pipe was unavailable. Compose service health remains unverified. |
+
 ## Phase 3 profile layout and public follow controls
 
 | Check | Result |

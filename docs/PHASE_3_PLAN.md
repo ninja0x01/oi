@@ -2,6 +2,8 @@
 
 Phase 3 implementation has started at the project owner’s direction. Phase 2 acceptance stays open and its dependencies remain tracked.
 
+The owner has directed current work toward backend and system implementation. Client work remains outside the current scope.
+
 ## Implementation order
 
 1. **Relationship and privacy rules.** Model follows, private follow requests, blocks, and mutes. Define which changes remove visibility immediately. Enforce account and content visibility in the Rust API.
@@ -21,7 +23,13 @@ Phase 3 implementation has started at the project owner’s direction. Phase 2 a
 - A single directed row represents each pair. A follow of an active public account is immediately accepted. A follow of an active private account stays pending until the recipient accepts it. Visibility changes preserve existing follows and pending requests. A repeated request does not silently approve an existing pending request.
 - Mutation acknowledgements do not disclose whether a target exists, is private, is blocked, or has a request. Only the recipient can list or decide incoming requests. Sending a request allows the recipient to see the requester’s username in that inbox. Pages are limited to 50 usernames.
 - The requester may cancel a pending request or unfollow. The recipient may reject a pending request or remove an accepted follower. A block deletes both directions of the relationship in the same transaction. Unblocking leaves the relationship absent.
-- The exact-username lookup remains public-only. When a profile is visible, the response identifies the viewer's own profile and outgoing follow state. The web profile offers Follow, Unfollow, or Cancel request according to that state. Direct post reads and the following feed use accepted follows for private accounts. Private-profile request entry, incoming-request screens, mutes, and relationship abuse controls remain open.
+- The exact-username lookup remains public-only. When a profile is visible, the response identifies the viewer's own profile and outgoing follow state. The web profile offers Follow, Unfollow, or Cancel request according to that state. Direct post reads and the following feed use accepted follows for private accounts. Private-profile request entry, incoming-request screens, and relationship abuse controls remain open.
+
+## Mute rules
+
+- Mutes are private and directional. The owner can mute a public account or a private account they follow with approval, provided the target is active, verified, and unblocked in either direction.
+- Every Following page filters the caller’s muted accounts. Mutes preserve follows and direct-post permissions.
+- The owner can list up to 50 currently discoverable muted usernames per page. A block or loss of follower approval hides the account from this list while retaining the preference. Unmute by exact username remains available. Mutations acknowledge valid usernames uniformly.
 
 ## Text post rules
 
@@ -35,4 +43,4 @@ Phase 3 implementation has started at the project owner’s direction. Phase 2 a
 - Each page rechecks active verified authors, existing accepted follows, and blocks in both directions. Archived and deleted posts are excluded. Pages are noncacheable.
 - The cursor records the creation time at microsecond precision and the post ID used to break ties. Continue with the returned cursor even if the boundary post has since been archived or removed. The default page size is 20 and the maximum is 50.
 - The responsive web Following page reads the authenticated feed and offers a text composer on the latest page. The composer keeps its request UUID when retrying the same draft. Collections and Account link to the page.
-- Native feed and relationship screens, muted-account filtering, ranking, caching, and representative load measurement remain open.
+- Native feed and relationship screens, ranking, caching, and representative load measurement remain open.

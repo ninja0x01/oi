@@ -2,6 +2,7 @@ pub mod database;
 pub mod email_delivery;
 pub mod email_outbox;
 pub mod identity;
+mod mutes;
 mod post_routes;
 mod posts;
 pub mod profile;
@@ -964,13 +965,13 @@ mod tests {
         );
         assert!(contract["openapi"].as_str().unwrap().starts_with("3.1."));
         let paths = contract["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 22);
+        assert_eq!(paths.len(), 24);
         assert_eq!(
             paths
                 .values()
                 .map(|path| path.as_object().unwrap().len())
                 .sum::<usize>(),
-            29
+            32
         );
         assert_eq!(
             contract["components"]["securitySchemes"]["access_token"]["scheme"],
@@ -996,6 +997,20 @@ mod tests {
             contract["components"]["schemas"]["FollowRequestPage"]["properties"]["usernames"]["maxItems"],
             super::relationships::REQUEST_PAGE_SIZE
         );
+        for (path, method) in [
+            ("/api/v1/me/mutes", "get"),
+            ("/api/v1/me/mutes/{username}", "put"),
+            ("/api/v1/me/mutes/{username}", "delete"),
+        ] {
+            assert_eq!(
+                paths[path][method]["security"],
+                json!([{ "access_token": [] }])
+            );
+        }
+        assert_eq!(
+            contract["components"]["schemas"]["MutedAccountPage"]["properties"]["usernames"]["maxItems"],
+            super::mutes::MUTE_PAGE_SIZE
+        );
         assert!(paths["/api/v1/auth/login"]["post"]["security"].is_null());
         assert_eq!(
             paths["/api/v1/auth/login"]["post"]["requestBody"]["required"],
@@ -1013,9 +1028,15 @@ mod tests {
                 .keys()
                 .map(String::as_str)
                 .collect::<std::collections::BTreeSet<_>>(),
-            ["biography", "display_name", "username"]
-                .into_iter()
-                .collect()
+            [
+                "biography",
+                "display_name",
+                "follow_accepted",
+                "is_self",
+                "username"
+            ]
+            .into_iter()
+            .collect()
         );
     }
 }
