@@ -1,5 +1,10 @@
 # Visual QA log
 
+## Web Following feed
+
+- Compared the populated page at 1280×720 and 390×844 with the composite board's main feed. The web layout uses stacked light cards, circular identity markers, compact author and date rows, and the OI logo's paper and cobalt palette. This release uses text cards and a composer. Stories, media, and social actions are future features.
+- The first browser pass showed author links that led to a lookup restricted to public profiles. Replaced the links with visible handles and recaptured both layouts. A new post appeared at the top and persisted after reload. At 390 pixels the document width matched the viewport, and the composer and Post control remained visible.
+
 ## Web profile lookup
 
 - Captured the final result at 1280×720 and 390×844. The composite profile reference uses a centered circular avatar and a compact identity group. The web lookup uses that hierarchy with an initial as the avatar and the supplied OI logo’s warm paper and cobalt palette. The media and social-action areas still require their underlying features.

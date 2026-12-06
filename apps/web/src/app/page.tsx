@@ -27,6 +27,7 @@ export default function HomePage() {
       <header className="app-header">
         <BrandHome />
         <div className="header-actions">
+          <Link className="account-link" href="/feed" prefetch={false}>Following</Link>
           <button className="icon-button search-button" type="button" aria-label="Search collections">⌕</button>
           <button className="icon-button filter-button" type="button" aria-label="Filter collections">☷</button>
           <Link className="profile-chip" href="/account" aria-label="Open your account">J</Link>

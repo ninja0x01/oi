@@ -1,5 +1,13 @@
 # Test and command evidence
 
+## Phase 3 web Following feed
+
+| Check | Result |
+|---|---|
+| `npm run build --workspace @oi/web`, `npm run typecheck --workspace @oi/web`, and `npm run lint --workspace @oi/web` | Exit 0 each. |
+| `node apps/web/tests/feed-http.mjs` against the production Next.js build, Rust API, and a disposable PostgreSQL 18 database | Exit 0. Verified signed-out reads and writes, cross-origin rejection, empty-post validation, publishing, retry deduplication, signed-out privacy, and logout. |
+| Chromium browser with a disposable private profile and an accepted follow | Sign-in and Account navigation opened the seeded feed. A real post appeared at the top and persisted after reload. Checked the corrected author labels and captured 1280×720 and 390×844 layouts. Native device verification remains deferred. |
+
 ## Phase 3 chronological following feed
 
 | Check | Result |

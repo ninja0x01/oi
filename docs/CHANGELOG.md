@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 3 Following feed on web
+
+- Added the signed-in Following page, cursor navigation, and a text composer backed by the Rust API.
+- Added Following links to Collections and Account.
+
 ## Phase 3 following feed API
 
 - Added a signed-in chronological feed of the viewer’s posts and accepted follows. Each page applies current relationship and post visibility rules and uses a stable timestamp and post-ID cursor.

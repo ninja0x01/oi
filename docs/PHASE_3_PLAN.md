@@ -27,11 +27,12 @@ Phase 3 implementation has started at the project owner’s direction. Phase 2 a
 
 - Posts require a signed-in account. The first slice supports up to 2,000 trimmed Unicode characters. A client request UUID is scoped to the author. Replaying it returns the current post without replacing the body.
 - Signed-in readers can see active posts from public authors or private authors they follow with approval. A block in either direction denies access. Owner-only edits apply to active posts. Archived posts remain readable by their author and can be restored.
-- Deleting a post clears its body and leaves a record that prevents duplicate creation on retry. Posts and their request IDs follow the author's account deletion lifecycle. Post clients, media, comments, reactions, and bookmarks remain open.
+- Deleting a post clears its body and leaves a record that prevents duplicate creation on retry. Posts and their request IDs follow the author's account deletion lifecycle. Editing and lifecycle controls in clients, media, comments, reactions, and bookmarks remain open.
 
 ## Chronological following feed
 
 - `GET /api/v1/feed/following` returns the viewer’s own active posts and active posts from approved follows, newest first. Pending requests and unfollowed public authors are outside this feed.
 - Each page rechecks active verified authors, existing accepted follows, and blocks in both directions. Archived and deleted posts are excluded. Pages are noncacheable.
 - The cursor records the creation time at microsecond precision and the post ID used to break ties. Continue with the returned cursor even if the boundary post has since been archived or removed. The default page size is 20 and the maximum is 50.
-- Feed screens, muted-account filtering, ranking, caching, and representative load measurement remain open.
+- The responsive web Following page reads the authenticated feed and offers a text composer on the latest page. The composer keeps its request UUID when retrying the same draft. Collections and Account link to the page.
+- Native feed and relationship screens, muted-account filtering, ranking, caching, and representative load measurement remain open.

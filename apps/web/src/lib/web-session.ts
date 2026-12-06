@@ -71,7 +71,7 @@ export function jsonPost(body: object): RequestInit {
   };
 }
 
-export async function readJsonObject(request: NextRequest): Promise<Record<string, unknown> | null> {
+export async function readJsonObject(request: NextRequest, maxLength = 4096): Promise<Record<string, unknown> | null> {
   if (request.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") return null;
   const reader = request.body?.pipeThrough(new TextDecoderStream("utf-8", { fatal: true })).getReader();
   if (!reader) return null;
@@ -81,7 +81,7 @@ export async function readJsonObject(request: NextRequest): Promise<Record<strin
       const { done, value } = await reader.read();
       if (done) break;
       body += value;
-      if (body.length > 4096) {
+      if (body.length > maxLength) {
         await reader.cancel();
         return null;
       }
