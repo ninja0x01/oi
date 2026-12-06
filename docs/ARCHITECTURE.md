@@ -51,6 +51,8 @@ Web profile lookup at `/profiles?username=…` uses the server-side access cooki
 
 Text posts are stored in PostgreSQL and exposed through `/api/v1/posts`. A unique author and client-request pair makes concurrent create retries safe. Direct reads check the author's current visibility, approved follows, and bidirectional blocks in a single query. Archive is reversible and visible to the author. Deletion clears the body and retains the ID and request key to stop retries from recreating it. The author timeline index orders active posts by creation time and ID.
 
+`post_reactions` has one row per post and reactor, with a fixed set of reaction kinds and foreign keys that cascade on physical deletion. The summary checks caller and reactor access in the same database statement. Reaction writes take a shared post lock. Deletion takes the conflicting update lock and clears reactions in a subsequent statement in a read-committed transaction so cleanup sees reactions that committed while deletion waited.
+
 The following feed reads PostgreSQL directly for each page. Eligible authors are the viewer and accounts the viewer currently follows with approval. Direct post reads and the feed share the active author and block predicates. Feed cursors use the original creation timestamp and post ID, so authorizing a later page never depends on fetching the boundary post or trusting a cached graph.
 
 `profile_mutes` stores caller-scoped account pairs and cascades when either account is deleted. The Following query filters accepted edges through the mute table before fetching posts. A separate settings query rechecks discoverability for each page. Direct post reads retain the existing visibility rules.

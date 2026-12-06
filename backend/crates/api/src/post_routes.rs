@@ -8,7 +8,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     AppState,
-    posts::{self, TextPost},
+    posts::{self, ReactionKind, ReactionSummary, TextPost},
     profile_actor,
 };
 
@@ -18,6 +18,7 @@ pub(super) fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(read_post, edit_post, delete_post))
         .routes(routes!(archive_post, restore_post))
         .routes(routes!(following_feed))
+        .routes(routes!(read_reactions, put_reaction, delete_reaction))
 }
 
 const DEFAULT_FEED_LIMIT: usize = 20;
@@ -259,6 +260,92 @@ async fn delete_post(
     let author = profile_actor(&state, &headers).await?;
     validate_id(&post_id)?;
     mutation_status(posts::delete(&state.pool, &author, &post_id).await)
+}
+
+#[derive(Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+struct PutReactionRequest {
+    kind: ReactionKind,
+}
+
+#[utoipa::path(
+    get, path = "/api/v1/posts/{post_id}/reactions", tag = "Reactions",
+    summary = "Read reaction totals and the caller’s reaction on a visible active post",
+    security(("access_token" = [])),
+    params(("post_id" = String, Path, format = "uuid")),
+    responses(
+        (status = 200, description = "Viewer-scoped reaction summary", body = ReactionSummary),
+        (status = 400, description = "Invalid post ID"),
+        (status = 401, description = "Valid access token required"),
+        (status = 404, description = "Post unavailable to the caller"),
+        (status = 503, description = "Service unavailable")
+    )
+)]
+async fn read_reactions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(post_id): Path<String>,
+) -> Result<Json<ReactionSummary>, StatusCode> {
+    let viewer = profile_actor(&state, &headers).await?;
+    validate_id(&post_id)?;
+    posts::reactions(&state.pool, &viewer, &post_id)
+        .await
+        .map_err(post_error)?
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
+}
+
+#[utoipa::path(
+    put, path = "/api/v1/posts/{post_id}/reactions", tag = "Reactions",
+    summary = "Set or replace the caller’s reaction on a visible active post",
+    security(("access_token" = [])),
+    params(("post_id" = String, Path, format = "uuid")),
+    request_body = PutReactionRequest,
+    responses(
+        (status = 204, description = "Reaction saved"),
+        (status = 400, description = "Invalid post ID or JSON"),
+        (status = 401, description = "Valid access token required"),
+        (status = 404, description = "Post unavailable to the caller"),
+        (status = 413, description = "JSON body exceeds 16 KiB"),
+        (status = 415, description = "JSON content type required"),
+        (status = 422, description = "Unsupported kind or request fields"),
+        (status = 503, description = "Service unavailable")
+    )
+)]
+async fn put_reaction(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(post_id): Path<String>,
+    Json(request): Json<PutReactionRequest>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = profile_actor(&state, &headers).await?;
+    validate_id(&post_id)?;
+    mutation_status(posts::set_reaction(&state.pool, &actor, &post_id, request.kind).await)
+}
+
+#[utoipa::path(
+    delete, path = "/api/v1/posts/{post_id}/reactions", tag = "Reactions",
+    summary = "Clear the caller’s reaction",
+    security(("access_token" = [])),
+    params(("post_id" = String, Path, format = "uuid")),
+    responses(
+        (status = 204, description = "Generic acknowledgement"),
+        (status = 400, description = "Invalid post ID"),
+        (status = 401, description = "Valid access token required"),
+        (status = 503, description = "Service unavailable")
+    )
+)]
+async fn delete_reaction(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(post_id): Path<String>,
+) -> Result<StatusCode, StatusCode> {
+    let actor = profile_actor(&state, &headers).await?;
+    validate_id(&post_id)?;
+    posts::remove_reaction(&state.pool, &actor, &post_id)
+        .await
+        .map_err(post_error)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 fn valid_body(body: &str) -> Result<&str, StatusCode> {

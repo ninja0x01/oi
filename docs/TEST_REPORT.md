@@ -1,5 +1,14 @@
 # Test and command evidence
 
+## Phase 3 backend reactions
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace --locked --offline` | Exit 0, 14 tests passed. The served OpenAPI contract includes bearer authentication on all three reaction operations. |
+| `cargo test -p oi-api --locked --offline --test relationships --test identity_schema -- --ignored --nocapture` on disposable PostgreSQL 18 | Exit 0, six tests passed. Covered concurrent duplicate reactions, replacement, private-post authorization and revoked follows, actor-specific block filtering, archive and restore, and cleanup when a reaction commits while post deletion is waiting. The deletion test used a connection whose default isolation was repeatable read. |
+| `cargo fmt --all -- --check` and `cargo clippy -p oi-api --all-targets --locked --offline -- -D warnings` | Exit 0. |
+| `npm run generate --workspace @oi/api-client` and `npm run check:generated --workspace @oi/api-client` | Exit 0. The shared API contract includes the reaction enum, summary schema, and all three operations. |
+
 ## Phase 3 backend mute checks
 
 | Check | Result |

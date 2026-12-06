@@ -300,6 +300,173 @@ fn feed_bodies(page: &Value) -> Vec<&str> {
 
 #[tokio::test]
 #[ignore = "requires a dedicated disposable PostgreSQL database; run explicitly with --ignored"]
+async fn reactions_are_idempotent_and_follow_current_post_access() {
+    let database_url = std::env::var("DATABASE_URL").expect("use a disposable PostgreSQL database");
+    let pool = database::connect_and_migrate(&database_url).await.unwrap();
+    let api = application(pool.clone());
+    let hash = identity::hash_password(TEST_PASSWORD).unwrap();
+    let author = account(&pool, "react.author.qa", "private", &hash).await;
+    let reader = account(&pool, "react.reader.qa", "public", &hash).await;
+    let peer = account(&pool, "react.peer.qa", "public", &hash).await;
+    let ok = StatusCode::NO_CONTENT;
+    let missing = StatusCode::NOT_FOUND;
+    let created = send(
+        &api,
+        "POST",
+        "/api/v1/posts",
+        Some(&author),
+        Some(json!({"client_request_id":"11111111-1111-4111-8111-000000000100","body":"A private post with reactions"})),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let post = post_payload(created).await;
+    let id = post["id"].as_str().unwrap();
+    let post_path = format!("/api/v1/posts/{id}");
+    let route = format!("{post_path}/reactions");
+    let archive = format!("{post_path}/archive");
+    let react = |token, kind| send(&api, "PUT", &route, Some(token), Some(json!({"kind":kind})));
+    for method in ["GET", "DELETE"] {
+        request(&api, method, &route, None, StatusCode::UNAUTHORIZED).await;
+    }
+    assert_eq!(
+        send(&api, "PUT", &route, None, Some(json!({"kind":"like"})))
+            .await
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        react(&reader, "unsupported").await.status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(react(&reader, "like").await.status(), missing);
+    request(&api, "GET", &route, Some(&reader), missing).await;
+    request(
+        &api,
+        "DELETE",
+        "/api/v1/posts/11111111-1111-4111-8111-000000000199/reactions",
+        Some(&reader),
+        ok,
+    )
+    .await;
+    assert_eq!(
+        feed_page(&api, &route, &author).await,
+        json!({"viewer_reaction":null,"like_count":0,"love_count":0,"laugh_count":0,"celebrate_count":0})
+    );
+
+    for (actor, username) in [(&reader, "react.reader.qa"), (&peer, "react.peer.qa")] {
+        request(
+            &api,
+            "PUT",
+            "/api/v1/me/follows/react.author.qa",
+            Some(actor),
+            ok,
+        )
+        .await;
+        request(
+            &api,
+            "PUT",
+            &format!("/api/v1/me/follow-requests/{username}"),
+            Some(&author),
+            ok,
+        )
+        .await;
+    }
+    let (first, retry) = tokio::join!(react(&reader, "like"), react(&reader, "like"));
+    assert_eq!(first.status(), ok);
+    assert_eq!(retry.status(), ok);
+    assert_eq!(feed_page(&api, &route, &reader).await["like_count"], 1);
+    assert_eq!(react(&reader, "love").await.status(), ok);
+    assert_eq!(react(&peer, "laugh").await.status(), ok);
+    assert_eq!(
+        feed_page(&api, &route, &reader).await,
+        json!({"viewer_reaction":"love","like_count":0,"love_count":1,"laugh_count":1,"celebrate_count":0})
+    );
+
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/blocks/react.peer.qa",
+        Some(&reader),
+        ok,
+    )
+    .await;
+    assert_eq!(feed_page(&api, &route, &reader).await["laugh_count"], 0);
+    assert_eq!(feed_page(&api, &route, &author).await["laugh_count"], 1);
+    request(
+        &api,
+        "DELETE",
+        "/api/v1/me/followers/react.reader.qa",
+        Some(&author),
+        ok,
+    )
+    .await;
+    request(&api, "GET", &route, Some(&reader), missing).await;
+    assert_eq!(react(&reader, "celebrate").await.status(), missing);
+    assert_eq!(feed_page(&api, &route, &author).await["love_count"], 0);
+    for _ in 0..2 {
+        request(&api, "DELETE", &route, Some(&reader), ok).await;
+    }
+    assert_eq!(feed_page(&api, &route, &author).await["laugh_count"], 1);
+
+    request(&api, "PUT", &archive, Some(&author), ok).await;
+    request(&api, "GET", &route, Some(&author), missing).await;
+    assert_eq!(react(&author, "celebrate").await.status(), missing);
+    request(&api, "DELETE", &archive, Some(&author), ok).await;
+    assert_eq!(feed_page(&api, &route, &author).await["laugh_count"], 1);
+
+    // Hold the lock used by a reaction write, then let a post deletion start
+    // before the reaction commits. The deletion must also clear that late row.
+    let mut writing = pool.begin().await.unwrap();
+    let writer_pid: i32 = sqlx::query_scalar("SELECT pg_backend_pid()")
+        .fetch_one(&mut *writing)
+        .await
+        .unwrap();
+    sqlx::query("SELECT id FROM posts WHERE id = $1::uuid FOR SHARE")
+        .bind(id)
+        .execute(&mut *writing)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO post_reactions (post_id, reactor_user_id, kind)
+         SELECT $1::uuid, user_id, 'celebrate' FROM profiles WHERE username_normalized = 'react.author.qa'",
+    ).bind(id).execute(&mut *writing).await.unwrap();
+    let delete_options: sqlx::postgres::PgConnectOptions = database_url.parse().unwrap();
+    let delete_pool = PgPool::connect_with(
+        delete_options.options([("default_transaction_isolation", "repeatable read")]),
+    )
+    .await
+    .unwrap();
+    let delete_api = application(delete_pool);
+    let delete_author = author.clone();
+    let deleting = tokio::spawn(async move {
+        request(&delete_api, "DELETE", &post_path, Some(&delete_author), ok).await;
+    });
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            let waiting: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))",
+            ).bind(writer_pid).fetch_one(&pool).await.unwrap();
+            if waiting {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    }).await.unwrap();
+    writing.commit().await.unwrap();
+    deleting.await.unwrap();
+    let remaining: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM post_reactions WHERE post_id = $1::uuid")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(remaining, 0);
+    request(&api, "GET", &route, Some(&peer), missing).await;
+    assert_eq!(react(&peer, "celebrate").await.status(), missing);
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated disposable PostgreSQL database; run explicitly with --ignored"]
 async fn mute_settings_are_owner_scoped_and_recheck_discoverability() {
     let database_url = std::env::var("DATABASE_URL").expect("use a disposable PostgreSQL database");
     let pool = database::connect_and_migrate(&database_url).await.unwrap();

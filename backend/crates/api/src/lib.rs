@@ -965,13 +965,13 @@ mod tests {
         );
         assert!(contract["openapi"].as_str().unwrap().starts_with("3.1."));
         let paths = contract["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 24);
+        assert_eq!(paths.len(), 25);
         assert_eq!(
             paths
                 .values()
                 .map(|path| path.as_object().unwrap().len())
                 .sum::<usize>(),
-            32
+            35
         );
         assert_eq!(
             contract["components"]["securitySchemes"]["access_token"]["scheme"],
@@ -1001,6 +1001,9 @@ mod tests {
             ("/api/v1/me/mutes", "get"),
             ("/api/v1/me/mutes/{username}", "put"),
             ("/api/v1/me/mutes/{username}", "delete"),
+            ("/api/v1/posts/{post_id}/reactions", "get"),
+            ("/api/v1/posts/{post_id}/reactions", "put"),
+            ("/api/v1/posts/{post_id}/reactions", "delete"),
         ] {
             assert_eq!(
                 paths[path][method]["security"],

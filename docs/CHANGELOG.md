@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 3 post reactions
+
+- Added Rust endpoints to read reaction totals, set or replace the caller’s reaction, and remove it. Summaries use current post access and block state. Post deletion clears stored reactions.
+
 ## Phase 3 account mutes
 
 - Added authenticated mute, unmute, and cursor-paginated settings endpoints in Rust. The Following feed applies the caller’s current mute preferences on every page.

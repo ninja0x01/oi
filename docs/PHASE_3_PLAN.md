@@ -35,7 +35,13 @@ The owner has directed current work toward backend and system implementation. Cl
 
 - Posts require a signed-in account. The first slice supports up to 2,000 trimmed Unicode characters. A client request UUID is scoped to the author. Replaying it returns the current post without replacing the body.
 - Signed-in readers can see active posts from public authors or private authors they follow with approval. A block in either direction denies access. Owner-only edits apply to active posts. Archived posts remain readable by their author and can be restored.
-- Deleting a post clears its body and leaves a record that prevents duplicate creation on retry. Posts and their request IDs follow the author's account deletion lifecycle. Editing and lifecycle controls in clients, media, comments, reactions, and bookmarks remain open.
+- Deleting a post clears its body and leaves a record that prevents duplicate creation on retry. Posts and their request IDs follow the author's account deletion lifecycle. Editing and lifecycle controls in clients, media, comments, and bookmarks remain open.
+
+## Post reaction rules
+
+- `GET /api/v1/posts/{post_id}/reactions` returns per-kind totals and the caller’s reaction for an active, visible post. Totals include only active verified reactors who can still see the post and are unblocked in both directions with the caller. No reactor identities are returned.
+- `PUT` replaces the caller’s reaction with one of `like`, `love`, `laugh`, or `celebrate`. A caller has one reaction per post, including after concurrent retries. `DELETE` removes the caller’s reaction and returns a generic acknowledgement, including after access is revoked.
+- Archive hides reactions until restore. Post deletion clears all reaction rows in the same transaction as redacting the body. A mute applies to feed delivery and preserves direct-post permissions.
 
 ## Chronological following feed
 
