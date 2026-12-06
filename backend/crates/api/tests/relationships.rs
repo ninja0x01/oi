@@ -97,6 +97,181 @@ async fn post_payload(response: Response) -> Value {
 
 #[tokio::test]
 #[ignore = "requires a dedicated disposable PostgreSQL database; run explicitly with --ignored"]
+async fn following_feed_pages_recheck_access_and_keep_timestamp_order() {
+    let database_url = std::env::var("DATABASE_URL").expect("use a disposable PostgreSQL database");
+    let pool = database::connect_and_migrate(&database_url).await.unwrap();
+    let api = application(pool.clone());
+    let hash = identity::hash_password(TEST_PASSWORD).unwrap();
+    let viewer = account(&pool, "feed.viewer.qa", "private", &hash).await;
+    let private = account(&pool, "feed.private.qa", "private", &hash).await;
+    let public = account(&pool, "feed.public.qa", "public", &hash).await;
+    account(&pool, "feed.stranger.qa", "public", &hash).await;
+    let feed = "/api/v1/feed/following";
+    let ok = StatusCode::NO_CONTENT;
+
+    sqlx::query(
+        "INSERT INTO posts (id, author_user_id, client_request_id, body, created_at, archived_at, deleted_at)
+         SELECT keys.id, p.user_id, keys.id, fixture.body,
+                TIMESTAMPTZ '2026-01-01T00:00:00Z' + fixture.micros * INTERVAL '1 microsecond',
+                CASE WHEN fixture.lifecycle = 'archived' THEN now() END,
+                CASE WHEN fixture.lifecycle = 'deleted' THEN now() END
+         FROM (VALUES
+             ('feed.viewer.qa', 7, 2, 'Viewer newest', 'active'),
+             ('feed.public.qa', 6, 1, 'Public first tie', 'active'),
+             ('feed.private.qa', 5, 1, 'Private second tie', 'active'),
+             ('feed.private.qa', 4, 0, 'Private older', 'active'),
+             ('feed.public.qa', 3, 0, 'Public older', 'active'),
+             ('feed.stranger.qa', 9, 3, 'Unfollowed', 'active'),
+             ('feed.viewer.qa', 8, 3, 'Archived', 'archived'),
+             ('feed.viewer.qa', 10, 3, '', 'deleted')
+         ) AS fixture(username, seq, micros, body, lifecycle)
+         JOIN profiles p ON p.username_normalized = fixture.username
+         CROSS JOIN LATERAL (
+             SELECT ('11111111-1111-4111-8111-' || lpad(fixture.seq::text, 12, '0'))::uuid AS id
+         ) keys",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    request(&api, "GET", feed, None, StatusCode::UNAUTHORIZED).await;
+    for query in [
+        "limit=0",
+        "limit=51",
+        "cursor=garbage",
+        "cursor=9223372036854775808.bad",
+    ] {
+        request(
+            &api,
+            "GET",
+            &format!("{feed}?{query}"),
+            Some(&viewer),
+            StatusCode::BAD_REQUEST,
+        )
+        .await;
+    }
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/follows/feed.public.qa",
+        Some(&viewer),
+        ok,
+    )
+    .await;
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/follows/feed.private.qa",
+        Some(&viewer),
+        ok,
+    )
+    .await;
+    let before_approval = feed_page(&api, feed, &viewer).await;
+    assert_eq!(
+        feed_bodies(&before_approval),
+        ["Viewer newest", "Public first tie", "Public older"]
+    );
+    assert!(before_approval["next_cursor"].is_null());
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/follow-requests/feed.viewer.qa",
+        Some(&private),
+        ok,
+    )
+    .await;
+
+    let first = feed_page(&api, &format!("{feed}?limit=2"), &viewer).await;
+    assert_eq!(feed_bodies(&first), ["Viewer newest", "Public first tie"]);
+    let cursor = first["next_cursor"].as_str().unwrap();
+    let next_url = format!("{feed}?cursor={cursor}&limit=2");
+    let second = feed_page(&api, &next_url, &viewer).await;
+    assert_eq!(
+        feed_bodies(&second),
+        ["Private second tie", "Private older"]
+    );
+    assert_eq!(feed_page(&api, &next_url, &viewer).await, second);
+    let last_url = format!("{feed}?cursor={}", second["next_cursor"].as_str().unwrap());
+    let last = feed_page(&api, &last_url, &viewer).await;
+    assert_eq!(feed_bodies(&last), ["Public older"]);
+    assert!(last["next_cursor"].is_null());
+
+    // A cursor is a position, so removing the boundary post doesn't break pagination.
+    let archived_post = format!(
+        "/api/v1/posts/{}/archive",
+        first["posts"][1]["id"].as_str().unwrap()
+    );
+    request(&api, "PUT", &archived_post, Some(&public), ok).await;
+    assert_eq!(feed_page(&api, &next_url, &viewer).await, second);
+    request(
+        &api,
+        "DELETE",
+        "/api/v1/me/followers/feed.viewer.qa",
+        Some(&private),
+        ok,
+    )
+    .await;
+    assert_eq!(
+        feed_bodies(&feed_page(&api, &next_url, &viewer).await),
+        ["Public older"]
+    );
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/follows/feed.private.qa",
+        Some(&viewer),
+        ok,
+    )
+    .await;
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/follow-requests/feed.viewer.qa",
+        Some(&private),
+        ok,
+    )
+    .await;
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/blocks/feed.viewer.qa",
+        Some(&private),
+        ok,
+    )
+    .await;
+    assert_eq!(
+        feed_bodies(&feed_page(&api, &next_url, &viewer).await),
+        ["Public older"]
+    );
+    request(
+        &api,
+        "DELETE",
+        "/api/v1/me/follows/feed.public.qa",
+        Some(&viewer),
+        ok,
+    )
+    .await;
+    assert_eq!(
+        feed_page(&api, &next_url, &viewer).await,
+        json!({"posts":[],"next_cursor":null})
+    );
+}
+
+async fn feed_page(api: &Router, uri: &str, viewer: &str) -> Value {
+    post_payload(send(api, "GET", uri, Some(viewer), None).await).await
+}
+
+fn feed_bodies(page: &Value) -> Vec<&str> {
+    page["posts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|post| post["body"].as_str().unwrap())
+        .collect()
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated disposable PostgreSQL database; run explicitly with --ignored"]
 async fn text_post_reads_and_writes_respect_relationships_and_lifecycle() {
     let database_url = std::env::var("DATABASE_URL").expect("use a disposable PostgreSQL database");
     let pool = database::connect_and_migrate(&database_url).await.unwrap();

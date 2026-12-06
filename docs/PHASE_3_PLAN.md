@@ -21,10 +21,17 @@ Phase 3 implementation has started at the project owner’s direction. Phase 2 a
 - A single directed row represents each pair. A follow of an active public account is immediately accepted. A follow of an active private account stays pending until the recipient accepts it. Visibility changes preserve existing follows and pending requests. A repeated request does not silently approve an existing pending request.
 - Mutation acknowledgements do not disclose whether a target exists, is private, is blocked, or has a request. Only the recipient can list or decide incoming requests. Sending a request allows the recipient to see the requester’s username in that inbox. Pages are limited to 50 usernames.
 - The requester may cancel a pending request or unfollow. The recipient may reject a pending request or remove an accepted follower. A block deletes both directions of the relationship in the same transaction. Unblocking leaves the relationship absent.
-- The existing exact-username public-profile lookup remains public-only. Direct post reads now use accepted follows for private accounts. Feed visibility, follow clients, mutes, and relationship abuse controls remain open.
+- The existing exact-username public-profile lookup remains public-only. Direct post reads and the following feed use accepted follows for private accounts. Follow clients, mutes, and relationship abuse controls remain open.
 
 ## Text post rules
 
 - Posts require a signed-in account. The first slice supports up to 2,000 trimmed Unicode characters. A client request UUID is scoped to the author. Replaying it returns the current post without replacing the body.
 - Signed-in readers can see active posts from public authors or private authors they follow with approval. A block in either direction denies access. Owner-only edits apply to active posts. Archived posts remain readable by their author and can be restored.
-- Deleting a post clears its body and leaves a record that prevents duplicate creation on retry. Posts and their request IDs follow the author's account deletion lifecycle. Feed reads, post clients, media, comments, reactions, and bookmarks remain open.
+- Deleting a post clears its body and leaves a record that prevents duplicate creation on retry. Posts and their request IDs follow the author's account deletion lifecycle. Post clients, media, comments, reactions, and bookmarks remain open.
+
+## Chronological following feed
+
+- `GET /api/v1/feed/following` returns the viewer’s own active posts and active posts from approved follows, newest first. Pending requests and unfollowed public authors are outside this feed.
+- Each page rechecks active verified authors, existing accepted follows, and blocks in both directions. Archived and deleted posts are excluded. Pages are noncacheable.
+- The cursor records the creation time at microsecond precision and the post ID used to break ties. Continue with the returned cursor even if the boundary post has since been archived or removed. The default page size is 20 and the maximum is 50.
+- Feed screens, muted-account filtering, ranking, caching, and representative load measurement remain open.

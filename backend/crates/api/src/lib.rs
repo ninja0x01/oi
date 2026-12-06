@@ -964,13 +964,13 @@ mod tests {
         );
         assert!(contract["openapi"].as_str().unwrap().starts_with("3.1."));
         let paths = contract["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 21);
+        assert_eq!(paths.len(), 22);
         assert_eq!(
             paths
                 .values()
                 .map(|path| path.as_object().unwrap().len())
                 .sum::<usize>(),
-            28
+            29
         );
         assert_eq!(
             contract["components"]["securitySchemes"]["access_token"]["scheme"],

@@ -1,5 +1,15 @@
 # Test and command evidence
 
+## Phase 3 chronological following feed
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace --offline`, Rust formatting, and strict Clippy | Exit 0. All 14 Rust unit tests passed. The final run avoided a Windows executable lock by finishing OpenAPI generation before starting the Rust suite. |
+| PostgreSQL 18 integration with `cargo test -p oi-api --test relationships --offline -- --ignored --nocapture` and the identity schema suite | Exit 0. Three social tests and one identity test passed. The feed fixture verified equal timestamps, microsecond order, repeatable cursors, pagination after archiving the boundary post, and access changes after approval, follower removal, a block, and unfollow. |
+| Live loopback smoke test | Exit 0. Confirmed the route appears in OpenAPI and rejects anonymous requests with 401 and `Cache-Control: no-store`. The disposable API and database were shut down. |
+| TypeScript contract generation and drift check, API-client/web/mobile typechecks, and `git diff --check` | Exit 0. This release adds the API and generated types. Feed screens remain open. |
+
+
 ## Phase 3 text post API
 
 | Check | Result |

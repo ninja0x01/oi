@@ -5,10 +5,34 @@ use sqlx::{Executor, PgPool, Postgres};
 
 pub(crate) const MAX_POST_BODY_CHARS: usize = 2000;
 
+// Share the author and block checks while keeping SQL static.
+macro_rules! select_visible_posts {
+    ($extra_columns:literal, $source:literal, $filter:literal $(,)?) => {
+        concat!(
+            "SELECT post.id::text AS id, profile.username_normalized AS author_username, post.body,
+                    extract(epoch FROM post.created_at)::bigint AS created_at_epoch,
+                    extract(epoch FROM post.updated_at)::bigint AS updated_at_epoch,
+                    post.archived_at IS NOT NULL AS archived",
+            $extra_columns,
+            $source,
+            " JOIN app_users author ON author.id = post.author_user_id
+              JOIN profiles profile ON profile.user_id = author.id
+              WHERE post.deleted_at IS NULL
+                AND author.account_status = 'active' AND author.email_verified_at IS NOT NULL
+                AND NOT EXISTS (
+                    SELECT 1 FROM profile_blocks b
+                    WHERE (b.blocker_user_id = $1::uuid AND b.blocked_user_id = author.id)
+                       OR (b.blocker_user_id = author.id AND b.blocked_user_id = $1::uuid)
+                )",
+            $filter
+        )
+    };
+}
+
 #[derive(Serialize, sqlx::FromRow, utoipa::ToSchema)]
 pub(super) struct TextPost {
     #[schema(format = "uuid")]
-    id: String,
+    pub(super) id: String,
     author_username: String,
     body: String,
     created_at_epoch: i64,
@@ -69,16 +93,10 @@ pub(super) async fn read<'executor>(
     viewer: &str,
     post_id: &str,
 ) -> Result<Option<TextPost>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT post.id::text AS id, profile.username_normalized AS author_username, post.body,
-                extract(epoch FROM post.created_at)::bigint AS created_at_epoch,
-                extract(epoch FROM post.updated_at)::bigint AS updated_at_epoch,
-                post.archived_at IS NOT NULL AS archived
-         FROM posts post
-         JOIN app_users author ON author.id = post.author_user_id
-         JOIN profiles profile ON profile.user_id = author.id
-         WHERE post.id = $2::uuid AND post.deleted_at IS NULL
-           AND author.account_status = 'active' AND author.email_verified_at IS NOT NULL
+    let query = select_visible_posts!(
+        "",
+        " FROM posts post",
+        " AND post.id = $2::uuid
            AND (
                author.id = $1::uuid
                OR (
@@ -90,18 +108,54 @@ pub(super) async fn read<'executor>(
                              AND f.accepted_at IS NOT NULL
                        )
                    )
-                   AND NOT EXISTS (
-                       SELECT 1 FROM profile_blocks b
-                       WHERE (b.blocker_user_id = $1::uuid AND b.blocked_user_id = author.id)
-                          OR (b.blocker_user_id = author.id AND b.blocked_user_id = $1::uuid)
-                   )
                )
            )",
-    )
-    .bind(viewer)
-    .bind(post_id)
-    .fetch_optional(database)
-    .await
+    );
+    sqlx::query_as(query)
+        .bind(viewer)
+        .bind(post_id)
+        .fetch_optional(database)
+        .await
+}
+
+#[derive(sqlx::FromRow)]
+pub(super) struct FeedRow {
+    #[sqlx(flatten)]
+    pub(super) post: TextPost,
+    pub(super) created_at_micros: i64,
+}
+
+pub(super) async fn following(
+    pool: &PgPool,
+    viewer: &str,
+    before: Option<(i64, &str)>,
+    limit: i64,
+) -> Result<Vec<FeedRow>, sqlx::Error> {
+    let query = select_visible_posts!(
+        ", (extract(epoch FROM post.created_at) * 1000000)::bigint AS created_at_micros",
+        " FROM (
+             SELECT $1::uuid AS user_id
+             UNION ALL
+             SELECT followed_user_id FROM profile_follows
+             WHERE follower_user_id = $1::uuid AND accepted_at IS NOT NULL
+         ) eligible
+         JOIN posts post ON post.author_user_id = eligible.user_id",
+        " AND post.archived_at IS NULL
+           AND ($2::bigint IS NULL OR (post.created_at, post.id) < (
+                to_timestamp(($2::bigint / 1000000)::double precision)
+                    + ($2::bigint % 1000000) * interval '1 microsecond',
+                $3::uuid
+           ))
+         ORDER BY post.created_at DESC, post.id DESC
+         LIMIT $4"
+    );
+    sqlx::query_as(query)
+        .bind(viewer)
+        .bind(before.map(|(time, _)| time))
+        .bind(before.map(|(_, id)| id))
+        .bind(limit)
+        .fetch_all(pool)
+        .await
 }
 
 pub(super) async fn edit(

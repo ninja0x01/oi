@@ -1,9 +1,9 @@
 use axum::{
     Json,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
@@ -17,6 +17,78 @@ pub(super) fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(create_post))
         .routes(routes!(read_post, edit_post, delete_post))
         .routes(routes!(archive_post, restore_post))
+        .routes(routes!(following_feed))
+}
+
+const DEFAULT_FEED_LIMIT: usize = 20;
+const MAX_FEED_LIMIT: usize = 50;
+
+#[derive(Deserialize)]
+struct FollowingFeedQuery {
+    cursor: Option<String>,
+    limit: Option<usize>,
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+struct FollowingFeedPage {
+    #[schema(max_items = 50)]
+    posts: Vec<TextPost>,
+    #[schema(required = true)]
+    next_cursor: Option<String>,
+}
+
+#[utoipa::path(
+    get, path = "/api/v1/feed/following", tag = "Feed",
+    summary = "List the caller’s own and followed accounts’ posts in reverse chronological order",
+    security(("access_token" = [])),
+    params(
+        ("limit" = Option<u32>, Query, minimum = 1, maximum = 50, description = "Defaults to 20"),
+        ("cursor" = Option<String>, Query, description = "Pass next_cursor as returned by the previous page")
+    ),
+    responses(
+        (status = 200, description = "Page of visible posts", body = FollowingFeedPage),
+        (status = 400, description = "Invalid limit or cursor"),
+        (status = 401, description = "Valid access token required"),
+        (status = 503, description = "Service unavailable")
+    )
+)]
+async fn following_feed(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<FollowingFeedQuery>,
+) -> Result<Json<FollowingFeedPage>, StatusCode> {
+    let viewer = profile_actor(&state, &headers).await?;
+    let limit = query.limit.unwrap_or(DEFAULT_FEED_LIMIT);
+    if !(1..=MAX_FEED_LIMIT).contains(&limit) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let before = query.cursor.as_deref().map(parse_feed_cursor).transpose()?;
+    let mut rows = posts::following(&state.pool, &viewer, before, (limit + 1) as i64)
+        .await
+        .map_err(post_error)?;
+    let next_cursor = if rows.len() > limit {
+        rows.truncate(limit);
+        rows.last()
+            .map(|row| format!("{}.{}", row.created_at_micros, row.post.id))
+    } else {
+        None
+    };
+    Ok(Json(FollowingFeedPage {
+        posts: rows.into_iter().map(|row| row.post).collect(),
+        next_cursor,
+    }))
+}
+
+fn parse_feed_cursor(cursor: &str) -> Result<(i64, &str), StatusCode> {
+    let (time, id) = cursor.split_once('.').ok_or(StatusCode::BAD_REQUEST)?;
+    // The supported range extends from Unix epoch through the end of year 9999.
+    let time: i64 = time
+        .parse()
+        .ok()
+        .filter(|time| (0..=253_402_300_799_999_999).contains(time))
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    validate_id(id)?;
+    Ok((time, id))
 }
 
 #[derive(Deserialize, utoipa::ToSchema)]

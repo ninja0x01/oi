@@ -23,6 +23,8 @@ The Rust API serves its generated identity and profile contract at `GET /openapi
 
 Phase 3 starts with bearer-authenticated follow and follow-request APIs. Public follows are accepted immediately. Private requests appear in the recipient’s pending list and require approval. The relationship routes are included in `/openapi.json`.
 
+`GET /api/v1/feed/following` serves the chronological following feed. Clients pass the previous page’s `next_cursor` as `cursor` to continue.
+
 Text posts use `POST /api/v1/posts` with an author-scoped client request UUID. Use a UTF-8 PostgreSQL database so post bodies can contain the full supported Unicode range. For a disposable cluster on Windows, pass `--locale=C --encoding=UTF8` to `initdb`.
 
 Run `node apps/web/tests/session-http.mjs` against an isolated local stack. Supply `OI_TEST_WEB_ORIGIN` and `OI_TEST_EMAIL`, `OI_TEST_PASSWORD`, and `OI_TEST_USERNAME` for a disposable verified test profile. Supply `OI_TEST_OTHER_EMAIL` and `OI_TEST_OTHER_PASSWORD` for a second verified account to exercise cross-account device authorization. The check creates, rotates, and revokes real test sessions.

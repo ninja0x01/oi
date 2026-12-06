@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 3 following feed API
+
+- Added a signed-in chronological feed of the viewer’s posts and accepted follows. Each page applies current relationship and post visibility rules and uses a stable timestamp and post-ID cursor.
+
 ## Phase 3 text post API
 
 - Added signed-in text post creation and reads, owner edits, archival, restoration, and deletion. Direct reads respect approved followers and blocks.
