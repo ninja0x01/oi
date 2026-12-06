@@ -496,8 +496,21 @@ async fn follow_requests_preserve_ownership_privacy_and_blocks() {
     );
     assert_eq!(follows(&pool, "public.qa", "public.qa").await, None);
 
+    let public_profile = "/api/v1/profiles/public.qa";
+    let own = request(&api, "GET", public_profile, Some(&public), StatusCode::OK).await;
+    let own: Value = serde_json::from_slice(&own).unwrap();
+    assert_eq!(own["is_self"], true);
+    assert!(own["follow_accepted"].is_null());
+
     request(&api, "PUT", follow_public, Some(&private), ok).await;
     assert_eq!(follows(&pool, "private.qa", "public.qa").await, Some(true));
+    let followed = request(&api, "GET", public_profile, Some(&private), StatusCode::OK).await;
+    let followed: Value = serde_json::from_slice(&followed).unwrap();
+    assert_eq!(followed["is_self"], false);
+    assert_eq!(followed["follow_accepted"], true);
+    let unrelated = request(&api, "GET", public_profile, Some(&stranger), StatusCode::OK).await;
+    let unrelated: Value = serde_json::from_slice(&unrelated).unwrap();
+    assert!(unrelated["follow_accepted"].is_null());
 
     tokio::join!(
         request(&api, "PUT", follow_private, Some(&public), ok),
@@ -514,6 +527,32 @@ async fn follow_requests_preserve_ownership_privacy_and_blocks() {
         serde_json::from_slice::<Value>(&stranger_page).unwrap(),
         json!({"usernames":[],"next_after":null})
     );
+
+    let private_profile = "/api/v1/profiles/private.qa";
+    request(
+        &api,
+        "GET",
+        private_profile,
+        Some(&public),
+        StatusCode::NOT_FOUND,
+    )
+    .await;
+    sqlx::query(
+        "UPDATE profiles SET visibility = 'public' WHERE username_normalized = 'private.qa'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let pending_profile =
+        request(&api, "GET", private_profile, Some(&public), StatusCode::OK).await;
+    let pending_profile: Value = serde_json::from_slice(&pending_profile).unwrap();
+    assert_eq!(pending_profile["follow_accepted"], false);
+    sqlx::query(
+        "UPDATE profiles SET visibility = 'private' WHERE username_normalized = 'private.qa'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
 
     request(&api, "PUT", decide_public, Some(&stranger), ok).await;
     assert_eq!(follows(&pool, "public.qa", "private.qa").await, Some(false));
@@ -544,6 +583,14 @@ async fn follow_requests_preserve_ownership_privacy_and_blocks() {
     );
     assert_eq!(follows(&pool, "public.qa", "private.qa").await, None);
     assert_eq!(follows(&pool, "private.qa", "public.qa").await, None);
+    request(
+        &api,
+        "GET",
+        public_profile,
+        Some(&private),
+        StatusCode::NOT_FOUND,
+    )
+    .await;
     request(&api, "PUT", follow_public, Some(&private), ok).await;
     assert_eq!(follows(&pool, "private.qa", "public.qa").await, None);
     request(&api, "DELETE", block, Some(&private), ok).await;

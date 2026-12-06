@@ -21,7 +21,7 @@ Phase 3 implementation has started at the project owner’s direction. Phase 2 a
 - A single directed row represents each pair. A follow of an active public account is immediately accepted. A follow of an active private account stays pending until the recipient accepts it. Visibility changes preserve existing follows and pending requests. A repeated request does not silently approve an existing pending request.
 - Mutation acknowledgements do not disclose whether a target exists, is private, is blocked, or has a request. Only the recipient can list or decide incoming requests. Sending a request allows the recipient to see the requester’s username in that inbox. Pages are limited to 50 usernames.
 - The requester may cancel a pending request or unfollow. The recipient may reject a pending request or remove an accepted follower. A block deletes both directions of the relationship in the same transaction. Unblocking leaves the relationship absent.
-- The existing exact-username public-profile lookup remains public-only. Direct post reads and the following feed use accepted follows for private accounts. Follow clients, mutes, and relationship abuse controls remain open.
+- The exact-username lookup remains public-only. When a profile is visible, the response identifies the viewer's own profile and outgoing follow state. The web profile offers Follow, Unfollow, or Cancel request according to that state. Direct post reads and the following feed use accepted follows for private accounts. Private-profile request entry, incoming-request screens, mutes, and relationship abuse controls remain open.
 
 ## Text post rules
 

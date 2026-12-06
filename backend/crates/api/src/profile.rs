@@ -17,6 +17,10 @@ pub struct PublicProfile {
     pub username: String,
     pub display_name: String,
     pub biography: String,
+    pub is_self: bool,
+    /// Null when the viewer has no outgoing follow, false while it is pending.
+    #[schema(required = true)]
+    pub follow_accepted: Option<bool>,
 }
 
 pub const BLOCK_PAGE_SIZE: usize = 50;
@@ -54,8 +58,11 @@ pub async fn get_public_profile(
     username: &str,
 ) -> Result<Option<PublicProfile>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT p.username_normalized AS username, p.display_name, p.biography
+        "SELECT p.username_normalized AS username, p.display_name, p.biography,
+                p.user_id = $2::uuid AS is_self,
+                CASE WHEN f.follower_user_id IS NOT NULL THEN f.accepted_at IS NOT NULL END AS follow_accepted
          FROM profiles p JOIN app_users u ON u.id = p.user_id
+         LEFT JOIN profile_follows f ON f.follower_user_id = $2::uuid AND f.followed_user_id = p.user_id
          WHERE p.username_normalized = $1 AND p.visibility = 'public'
            AND u.account_status = 'active' AND u.email_verified_at IS NOT NULL
            AND NOT EXISTS (

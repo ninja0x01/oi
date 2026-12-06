@@ -1,0 +1,92 @@
+.main {
+  display: grid;
+  width: min(100%, 640px);
+  gap: 18px;
+  margin-inline: auto;
+  padding: clamp(14px, 4vw, 44px) 16px 32px;
+}
+
+.identity {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: clamp(28px, 7vw, 54px) 20px 32px;
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 50% 0%, #263750, #101114 72%);
+  color: #f6f7f9;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.avatar {
+  display: grid;
+  width: 82px;
+  aspect-ratio: 1;
+  place-items: center;
+  margin-bottom: 8px;
+  border: 3px solid #c7daf5;
+  border-radius: 50%;
+  background: #e4edf9;
+  color: var(--brand-cobalt);
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.identity h1 { margin: 0; font-size: clamp(1.65rem, 5vw, 2.3rem); font-weight: 710; line-height: 1.07; }
+.identity p { margin: 0; }
+.handle, .relationship > span { color: #bdc9dc; font-size: .875rem; }
+.biography { max-width: 36ch; white-space: pre-wrap; line-height: 1.5; }
+
+.relationship {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 260px);
+  margin-top: 10px;
+}
+
+.follow {
+  width: min(100%, 260px);
+  min-height: 44px;
+  font-size: .875rem;
+  text-decoration: none;
+}
+
+.follow:disabled { opacity: .72; cursor: wait; }
+.follow:focus-visible { outline: 2px solid #aacbff; outline-offset: 3px; }
+
+.search {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--social-line);
+  border-radius: 18px;
+  background: var(--social-surface);
+}
+
+.search h1, .search h2, .search p, .main > p { margin: 0; }
+.search h1 { font-size: 1.5rem; font-weight: 680; }
+.search h2 { font-size: 1.1rem; font-weight: 650; }
+.search label { font-size: .875rem; font-weight: 650; }
+
+.searchControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.searchControls input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--social-control);
+  border-radius: 12px;
+  background: var(--social-surface);
+  color: var(--social-ink);
+  font: inherit;
+}
+
+.searchControls button { min-height: 44px; font-size: .8125rem; }
+.searchControls :focus-visible { outline: 2px solid var(--social-accent); outline-offset: 2px; }

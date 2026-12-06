@@ -451,6 +451,9 @@ export interface components {
         PublicProfile: {
             biography: string;
             display_name: string;
+            /** @description Null when the viewer has no outgoing follow, false while it is pending. */
+            follow_accepted: boolean | null;
+            is_self: boolean;
             username: string;
         };
         RegisterRequest: {

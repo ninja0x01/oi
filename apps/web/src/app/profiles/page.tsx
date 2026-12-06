@@ -4,7 +4,10 @@ import { cookies } from "next/headers";
 import { createIdentityClient } from "@oi/api-client";
 import { blockUsername } from "@/lib/block-username";
 import { accessCookie, identityOrigin, validToken } from "@/lib/web-session";
-import { BrandHome } from "../_brand/brand-mark";
+import { SocialNavigation } from "../_brand/social-navigation";
+import theme from "../_brand/social-theme.module.css";
+import { FollowButton } from "./follow-button";
+import styles from "./profiles.module.css";
 
 export const metadata = {
   title: "Find a profile | OI",
@@ -26,8 +29,16 @@ async function readProfile(username: string, token: string) {
     if (response.status === 401) return { status: "signed-out" } as const;
     if (response.status === 404) return { status: "not-found" } as const;
     if (data?.username === username
-      && typeof data.display_name === "string" && typeof data.biography === "string") {
-      return { status: "ready", displayName: data.display_name.trim(), biography: data.biography.trim() } as const;
+      && typeof data.display_name === "string" && typeof data.biography === "string"
+      && typeof data.is_self === "boolean"
+      && (data.follow_accepted === null || typeof data.follow_accepted === "boolean")) {
+      return {
+        status: "ready",
+        displayName: data.display_name.trim(),
+        biography: data.biography.trim(),
+        isSelf: data.is_self,
+        accepted: data.follow_accepted,
+      } as const;
     }
   } catch {
     // Leave the search form available when the upstream service cannot respond.
@@ -37,16 +48,26 @@ async function readProfile(username: string, token: string) {
 
 async function ProfileResult({ username, token }: { username: string; token: string }) {
   const profile = await readProfile(username, token);
-  if (profile.status === "signed-out") return <SignInMessage />;
-  if (profile.status === "not-found") return <p role="status">No profile is available for that username.</p>;
-  if (profile.status === "unavailable") return <p role="alert">Couldn’t load this profile. Search again to retry.</p>;
+  if (profile.status !== "ready") {
+    return (
+      <section className={styles.search}>
+        <h1>Profile unavailable</h1>
+        {profile.status === "signed-out" ? <SignInMessage />
+          : profile.status === "not-found" ? <p role="status">No profile is available for that username.</p>
+          : <p role="alert">Couldn’t load this profile. Search again to retry.</p>}
+      </section>
+    );
+  }
 
   return (
-    <article className="profile-result" aria-labelledby="profile-name">
-      <div className="profile-avatar" aria-hidden="true">{username.charAt(0).toUpperCase()}</div>
-      <h2 id="profile-name">{profile.displayName || `@${username}`}</h2>
-      {profile.displayName && <p className="profile-handle">@{username}</p>}
-      {profile.biography && <p className="profile-biography">{profile.biography}</p>}
+    <article className={styles.identity} aria-labelledby="profile-name">
+      <div className={styles.avatar} aria-hidden="true">{username.charAt(0).toUpperCase()}</div>
+      <h1 id="profile-name">{profile.displayName || `@${username}`}</h1>
+      {profile.displayName && <p className={styles.handle}>@{username}</p>}
+      {profile.biography && <p className={styles.biography}>{profile.biography}</p>}
+      {profile.isSelf
+        ? <Link className={`create-button ${styles.follow}`} href="/account">Edit profile</Link>
+        : <FollowButton username={username} accepted={profile.accepted} />}
     </article>
   );
 }
@@ -58,29 +79,28 @@ export default async function ProfilesPage({ searchParams }: { searchParams: Pro
   const username = typeof query === "string" ? blockUsername(query) : null;
 
   return (
-    <main className="auth-page">
-      <header className="auth-header">
-        <BrandHome />
-        <Link className="account-link" href="/account">Your account</Link>
-      </header>
-      <section className="account-card profile-lookup" aria-labelledby="lookup-title">
-        <h1 id="lookup-title">Find a profile</h1>
+    <div className={theme.shell}>
+      <SocialNavigation current="/profiles" />
+      <main className={styles.main}>
         {validToken(token) ? (
           <>
-            <form action="/profiles" method="get" className="auth-form">
-              <label htmlFor="profile-username">Username</label>
-              <input id="profile-username" name="username" defaultValue={searchValue} autoCapitalize="none"
-                autoComplete="off" spellCheck={false} maxLength={30} required />
-              <button className="create-button auth-submit" type="submit">Find profile</button>
-            </form>
             {username ? (
               <Suspense key={username} fallback={<p role="status">Looking up profile…</p>}>
                 <ProfileResult username={username} token={token} />
               </Suspense>
             ) : query !== undefined && <p role="alert">Enter an OI username without the @.</p>}
+            <form action="/profiles" method="get" className={styles.search} aria-label="Find a profile">
+              {username ? <h2>Find a profile</h2> : <h1>Find a profile</h1>}
+              <label htmlFor="profile-username">Username</label>
+              <div className={styles.searchControls}>
+                <input id="profile-username" name="username" defaultValue={searchValue} autoCapitalize="none"
+                  autoComplete="off" spellCheck={false} maxLength={30} required />
+                <button className="create-button" type="submit">Find profile</button>
+              </div>
+            </form>
           </>
-        ) : <SignInMessage />}
-      </section>
-    </main>
+        ) : <section className={styles.search}><h1>Find a profile</h1><SignInMessage /></section>}
+      </main>
+    </div>
   );
 }

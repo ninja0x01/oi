@@ -50,14 +50,6 @@
 .account-details div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
 .account-details dt{color:var(--brand-muted)}
 .account-details dd{margin:0;font-weight:650;overflow-wrap:anywhere}
-.profile-lookup>.auth-form{margin-bottom:20px}
-.profile-lookup>p:last-child{margin-bottom:0}
-.profile-result{display:grid;justify-items:center;gap:8px;padding:24px 16px;border-radius:16px;background:var(--brand-paper);text-align:center;overflow-wrap:anywhere}
-.profile-avatar{display:grid;place-items:center;width:56px;height:56px;margin-bottom:4px;border-radius:50%;background:var(--brand-cobalt);color:var(--brand-onCobalt);font-size:1.5rem;font-weight:650}
-.profile-result h2,.profile-result p{margin:0;max-width:100%}
-.profile-result h2{font-size:1.25rem;line-height:1.2}
-.profile-handle{color:var(--brand-muted);font-size:.875rem}
-.profile-biography{white-space:pre-wrap;color:var(--brand-ink);line-height:1.5}
 .profile-editor{margin-bottom:22px}
 .profile-editor textarea,.profile-editor select{width:100%;margin-bottom:14px;padding:12px 14px;border:1px solid var(--brand-controlBorder);border-radius:10px;background:var(--brand-surface);color:var(--ink);font:inherit}
 .profile-editor select{min-height:44px}

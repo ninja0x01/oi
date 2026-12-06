@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 
 const origin = new URL(process.env.OI_TEST_WEB_ORIGIN);
 const { OI_TEST_EMAIL: email, OI_TEST_PASSWORD: password } = process.env;
+const { OI_TEST_FOLLOW_TARGET: followTarget, OI_TEST_FOLLOW_POST: followPost } = process.env;
 assert.ok(["localhost", "127.0.0.1"].includes(origin.hostname) && email && password,
   "Use a local stack and a disposable verified account");
 
@@ -17,6 +18,37 @@ async function feed(cookie) {
   assert.equal(response.status, 200);
   assert.match(response.headers.get("cache-control"), /no-store/);
   return (await response.text()).replaceAll("<!-- -->", "");
+}
+
+async function checkFollow(cookie, username, expectedPost) {
+  const url = new URL(`/api/web/follows/${encodeURIComponent(username)}`, origin);
+  const profile = new URL("/profiles", origin);
+  profile.searchParams.set("username", username);
+  const profileMarkup = async () => {
+    const response = await fetch(profile, { headers: { Cookie: cookie } });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    return response.text();
+  };
+  const update = (method, sessionCookie, requestOrigin = origin.origin) => fetch(url, {
+    method,
+    headers: sessionCookie ? { Cookie: sessionCookie, Origin: requestOrigin } : { Origin: requestOrigin },
+  });
+  assert.equal((await update("PUT")).status, 401);
+  assert.equal((await update("PUT", cookie, "https://unrelated.invalid")).status, 403);
+  assert.match(await profileMarkup(), />Follow<\/button>/);
+  assert.ok(!(await feed(cookie)).includes(expectedPost));
+  assert.equal((await update("PUT", cookie)).status, 204);
+  try {
+    assert.equal((await update("PUT", cookie)).status, 204);
+    assert.match(await profileMarkup(), />Unfollow<\/button>/);
+    assert.ok((await feed(cookie)).includes(expectedPost));
+  } finally {
+    assert.equal((await update("DELETE", cookie)).status, 204);
+  }
+  assert.match(await profileMarkup(), />Follow<\/button>/);
+  assert.ok(!(await feed(cookie)).includes(expectedPost));
+  console.log("Web follow authorization, profile state, and feed visibility passed.");
 }
 
 const draft = { client_request_id: randomUUID(), body: "A disposable published feed post. " + randomUUID() };
@@ -38,6 +70,7 @@ try {
   const posts = [...markup.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/g)];
   assert.equal(posts.filter((match) => match[1].includes(draft.body)).length, 1);
   assert.ok(!(await feed()).includes(draft.body));
+  if (followTarget && followPost) await checkFollow(access, followTarget, followPost);
 } finally {
   assert.equal((await post("/api/web/session/logout", {}, refresh)).status, 204);
 }

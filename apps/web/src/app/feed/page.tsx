@@ -3,7 +3,8 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { createIdentityClient } from "@oi/api-client";
 import { accessCookie, identityOrigin, validToken } from "@/lib/web-session";
-import { BrandHome } from "../_brand/brand-mark";
+import { SocialNavigation } from "../_brand/social-navigation";
+import theme from "../_brand/social-theme.module.css";
 import { Composer } from "./composer";
 import styles from "./feed.module.css";
 
@@ -63,7 +64,12 @@ async function Timeline({ token, cursor }: { token: string; cursor?: string }) {
 
   return (
     <>
-      {!cursor && <Composer />}
+      {!cursor && (
+        <details className={styles.write}>
+          <summary>Write a post</summary>
+          <Composer />
+        </details>
+      )}
       {feed.posts.length > 0 ? (
         <ol className={styles.timeline} aria-label="Following posts">
           {feed.posts.map((post) => {
@@ -100,15 +106,8 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
   const { cursor } = await searchParams;
   const invalid = cursor !== undefined && (typeof cursor !== "string" || cursor.length === 0 || cursor.length > 55);
   return (
-    <div className={styles.shell}>
-      <header className={styles.topbar}>
-        <BrandHome />
-        <nav aria-label="Main navigation">
-          <Link href="/feed" aria-current="page" className="account-link">Following</Link>
-          <Link href="/" className="account-link">Collections</Link>
-          <Link href="/account" className="account-link">Account</Link>
-        </nav>
-      </header>
+    <div className={theme.shell}>
+      <SocialNavigation current="/feed" />
       <main className={styles.column}>
         <h1>Following</h1>
         {!validToken(token) ? <SignInHint /> : invalid ? (

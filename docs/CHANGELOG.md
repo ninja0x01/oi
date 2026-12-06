@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 3 profile and Following layout
+
+- Added a centered profile header, a compact Following timeline, and mobile bottom navigation for the web routes.
+- Connected Follow and Unfollow on public profiles to the Rust relationship API and refreshed the profile from the authorized response.
+
 ## Phase 3 Following feed on web
 
 - Added the signed-in Following page, cursor navigation, and a text composer backed by the Rust API.

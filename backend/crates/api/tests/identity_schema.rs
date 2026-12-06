@@ -1135,7 +1135,9 @@ async fn identity_schema_enforces_uniqueness_and_privacy_defaults() {
         serde_json::json!({
             "username": "api.person",
             "display_name": "API Person",
-            "biography": "A small profile bio"
+            "biography": "A small profile bio",
+            "is_self": false,
+            "follow_accepted": null
         })
     );
 

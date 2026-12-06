@@ -1,5 +1,11 @@
 # Visual QA log
 
+## Phase 3 profile and Following layout
+
+- Compared browser captures at 390×844 and 1280×720 with the profile and main-feed reference panels. The redesigned profile centers the avatar, name, bio, and live Follow action on an obsidian surface with a cobalt accent. The feed uses compact author rows and near-edge-to-edge content at phone widths. Navigation moves to the bottom on phones, and the composer opens on demand.
+- The first phone capture showed a light browser scrollbar in the dark feed and a weak profile title. Set the root color scheme for these routes and increased the profile title weight, then recaptured both layouts. The final dark-mode feed and profile fit their viewport widths. The light variant was not visually exercised in this browser session.
+- The reference's profile photos and grid, feed photography, stories, and post action row still need their corresponding features. The available browser sample content is seeded in a disposable database.
+
 ## Web Following feed
 
 - Compared the populated page at 1280×720 and 390×844 with the composite board's main feed. The web layout uses stacked light cards, circular identity markers, compact author and date rows, and the OI logo's paper and cobalt palette. This release uses text cards and a composer. Stories, media, and social actions are future features.

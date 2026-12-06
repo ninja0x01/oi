@@ -3,7 +3,7 @@
 Updated 2026-12-06 (Asia/Calcutta).
 
 ## Current phase
-**Phase 3 — in progress.** Follow requests, the text-post lifecycle, and the chronological following-feed API have PostgreSQL coverage. The responsive web Following page and text composer have HTTP and browser coverage. Native feed, relationship screens, ranking, post interactions, mutes, and remaining post lifecycle controls are open.
+**Phase 3 — in progress.** Follow requests, the text-post lifecycle, and the chronological following-feed API have PostgreSQL coverage. The responsive web Following page, text composer, public-profile Follow and Unfollow, and resulting feed visibility have HTTP and browser coverage. Private-profile request entry, incoming requests UI, native integration, ranking, post interactions, mutes, and remaining post lifecycle controls are open.
 
 **Phase 2 — in progress.** Phase 1 acceptance gates were satisfied on 2026-12-05. Phase 2 now includes identity and session services, web password reset, profile editing, signed-in web public-profile lookup, and web block settings. Recovery beyond password reset, MFA, profile media, mobile onboarding and privacy controls, age policy, and live provider verification remain open. Native-device verification is deferred at the project owner’s request.
 

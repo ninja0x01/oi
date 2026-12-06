@@ -54,7 +54,7 @@ export function Composer() {
 
   return (
     <form className={styles.composer} onSubmit={publish}>
-      <label htmlFor="post-body">Write a post</label>
+      <label htmlFor="post-body">Post text</label>
       <textarea id="post-body" value={body} onChange={(event) => setBody(event.target.value)}
         placeholder="What’s on your mind?" rows={3} maxLength={4000} disabled={pending} aria-describedby="post-length" />
       <div className={styles.composerControls}>

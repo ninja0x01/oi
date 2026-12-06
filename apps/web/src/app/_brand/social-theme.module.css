@@ -1,0 +1,38 @@
+.shell {
+  --social-canvas: var(--brand-paper);
+  --social-surface: var(--brand-surface);
+  --social-ink: var(--brand-ink);
+  --social-muted: var(--brand-muted);
+  --social-line: var(--brand-border);
+  --social-accent: var(--brand-cobalt);
+  --social-accent-surface: var(--brand-tint);
+  --social-control: var(--brand-controlBorder);
+  min-height: 100dvh;
+  background: var(--social-canvas);
+  color: var(--social-ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(html):has(.shell) { color-scheme: dark; }
+
+  .shell {
+    color-scheme: dark;
+    --social-canvas: #101114;
+    --social-surface: #191d25;
+    --social-ink: #f6f7f9;
+    --social-muted: #b5bdcc;
+    --social-line: #323b4a;
+    --social-accent: #aacbff;
+    --social-accent-surface: #233650;
+    --social-control: #77839a;
+  }
+}
+
+.shell :global(.account-link) { color: var(--social-accent); }
+
+@media (max-width: 640px) {
+  .shell { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .shell :is(a, button, input, textarea, summary) {
+    scroll-margin-bottom: calc(62px + env(safe-area-inset-bottom));
+  }
+}

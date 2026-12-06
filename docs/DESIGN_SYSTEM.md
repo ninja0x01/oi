@@ -41,6 +41,12 @@ Obsidian `#101114`; white `#FFFFFF`; cloud `#F5F6F8`; electric blue `#2563EB`; s
 4. Chat variants.
 5. Location map only after privacy grants and permissions are implemented; mock map composition is not location functionality.
 
+### Phase 3 web profile and Following layout
+
+- Use a compact branded header and a bottom navigation bar at phone widths. The web links lead to Following, Collections, Profiles, and Account.
+- Put the real posts first in the Following hierarchy. Keep the composer behind a Write a post disclosure and use compact author rows above the text.
+- Place the profile identity on an obsidian surface with a centered avatar, display name, handle, biography, and a cobalt relationship action. Search remains the entry point when a username has not been selected.
+
 ## Visual QA protocol
 Capture reference-like viewport sizes, inspect screenshots against layout, spacing, typography, color, shape, imagery, hierarchy and navigation, and test themes and responsive widths. Save observations and corrections in `VISUAL_QA.md`. The current collection screens were qualitatively compared; screenshots are not persisted and no similarity score is reported.
 

@@ -1,5 +1,16 @@
 # Test and command evidence
 
+## Phase 3 profile layout and public follow controls
+
+| Check | Result |
+|---|---|
+| `cargo fmt --all -- --check`, `cargo build -p oi-api --locked --offline`, and `cargo clippy -p oi-api --all-targets --locked --offline -- -D warnings` | Exit 0. |
+| `cargo test -p oi-api --locked --offline --test relationships --test identity_schema -- --ignored --nocapture` on disposable PostgreSQL 18 | Exit 0, four tests passed. Profile reads covered self, accepted, pending, unrelated, private, and blocked states. |
+| `npm run generate --workspace @oi/api-client` and `npm run check:generated --workspace @oi/api-client` | Exit 0. Generated fields match the Rust OpenAPI output. |
+| `npm run build --workspace @oi/web`, `npm run typecheck --workspace @oi/web`, `npm run lint --workspace @oi/web`, and `git diff --check` | Exit 0. |
+| `node apps/web/tests/feed-http.mjs` with a disposable public follow target and seeded post | Exit 0 against the production Next build, Rust API, and PostgreSQL. Covered session and origin enforcement, repeat follow, relationship display, feed inclusion and removal, idempotent publishing, and sign-out. |
+| Chromium browser on the local stack | Keyboard profile search, Follow and Unfollow, feed updates, and publishing were verified. A new post remained after reload. Reviewed final dark captures at 390×844 and 1280×720. Light-mode visual verification and native verification remain open. |
+
 ## Phase 3 web Following feed
 
 | Check | Result |
