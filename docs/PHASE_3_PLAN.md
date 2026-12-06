@@ -35,13 +35,20 @@ The owner has directed current work toward backend and system implementation. Cl
 
 - Posts require a signed-in account. The first slice supports up to 2,000 trimmed Unicode characters. A client request UUID is scoped to the author. Replaying it returns the current post without replacing the body.
 - Signed-in readers can see active posts from public authors or private authors they follow with approval. A block in either direction denies access. Owner-only edits apply to active posts. Archived posts remain readable by their author and can be restored.
-- Deleting a post clears its body and leaves a record that prevents duplicate creation on retry. Posts and their request IDs follow the author's account deletion lifecycle. Editing and lifecycle controls in clients, media, comments, and bookmarks remain open.
+- Deleting a post clears its body and leaves a record that prevents duplicate creation on retry. Posts and their request IDs follow the author's account deletion lifecycle. Editing and lifecycle controls in clients, media, and bookmarks remain open.
 
 ## Post reaction rules
 
 - `GET /api/v1/posts/{post_id}/reactions` returns per-kind totals and the caller’s reaction for an active, visible post. Totals include only active verified reactors who can still see the post and are unblocked in both directions with the caller. No reactor identities are returned.
 - `PUT` replaces the caller’s reaction with one of `like`, `love`, `laugh`, or `celebrate`. A caller has one reaction per post, including after concurrent retries. `DELETE` removes the caller’s reaction and returns a generic acknowledgement, including after access is revoked.
 - Archive hides reactions until restore. Post deletion clears all reaction rows in the same transaction as redacting the body. A mute applies to feed delivery and preserves direct-post permissions.
+
+## Comment and reply rules
+
+- Comments use `/api/v1/posts/{post_id}/comments`. List top-level comments or direct replies using `parent_id`. Read order is ascending creation time with comment ID as the tie-breaker. Pages default to 20 and are capped at 50.
+- A reply belongs to its parent’s post. The API supports seven reply levels beneath a root and checks the visibility of every ancestor before listing or writing in a branch.
+- Creates use a request UUID scoped to the author and post. A retry returns the existing comment ID. Only the author can edit or remove a comment. Editing requires active post and thread access. The author can remove the comment after losing access.
+- A deleted comment keeps its position in the thread with its body and author hidden. Existing replies can still be read when authorized. New replies require an active parent. Hard account deletion anonymizes its comments on other posts. Post deletion clears all its comments.
 
 ## Chronological following feed
 

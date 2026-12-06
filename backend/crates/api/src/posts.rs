@@ -56,6 +56,37 @@ macro_rules! visible_post_source {
     };
 }
 
+pub(super) use {pair_unblocked, post_audience};
+
+pub(super) async fn active_post<'executor>(
+    database: impl Executor<'executor, Database = Postgres>,
+    viewer: &str,
+    post_id: &str,
+    lock: bool,
+) -> Result<bool, sqlx::Error> {
+    let query = if lock {
+        concat!(
+            "SELECT post.id::text",
+            visible_post_source!(" FROM posts post", ""),
+            post_audience!("$1::uuid"),
+            " AND post.id = $2::uuid AND post.archived_at IS NULL FOR SHARE OF post"
+        )
+    } else {
+        concat!(
+            "SELECT post.id::text",
+            visible_post_source!(" FROM posts post", ""),
+            post_audience!("$1::uuid"),
+            " AND post.id = $2::uuid AND post.archived_at IS NULL"
+        )
+    };
+    let id: Option<String> = sqlx::query_scalar(query)
+        .bind(viewer)
+        .bind(post_id)
+        .fetch_optional(database)
+        .await?;
+    Ok(id.is_some())
+}
+
 macro_rules! select_visible_posts {
     ($extra_columns:literal, $source:literal, $filter:expr $(,)?) => {
         concat!(
@@ -351,6 +382,10 @@ pub(super) async fn delete(
         // The update holds the post lock. A fresh statement snapshot sees reactions
         // that committed while the update waited for that lock.
         sqlx::query("DELETE FROM post_reactions WHERE post_id = $1::uuid")
+            .bind(post_id)
+            .execute(&mut *transaction)
+            .await?;
+        sqlx::query("DELETE FROM post_comments WHERE post_id = $1::uuid")
             .bind(post_id)
             .execute(&mut *transaction)
             .await?;

@@ -1,5 +1,14 @@
 # Test and command evidence
 
+## Phase 3 comments and replies
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace --locked --offline` | Exit 0, 14 tests passed. The served OpenAPI contract advertises bearer authentication on all four comment operations. |
+| `cargo test -p oi-api --locked --offline --test relationships --test identity_schema -- --ignored --nocapture` on disposable PostgreSQL 18 | Exit 0, seven tests passed. Covered retry deduplication, author-scoped keys, cursor ties, cross-post parent rejection, owner-only changes, nested visibility, the depth cap, comment and account redaction, archive, and post cleanup. |
+| `cargo fmt --all -- --check` and `cargo clippy -p oi-api --all-targets --locked --offline -- -D warnings` | Exit 0. |
+| `npm run generate --workspace @oi/api-client` and `npm run check:generated --workspace @oi/api-client` | Exit 0. The generated API contract covers comment creation, listing, editing, and removal. |
+
 ## Phase 3 backend reactions
 
 | Check | Result |

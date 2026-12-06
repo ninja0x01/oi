@@ -1,5 +1,10 @@
 # Changelog
 
+## Phase 3 comments and replies
+
+- Added authenticated comment and reply creation, cursor pages, author-only edits, and thread-preserving redaction.
+- Added post and ancestor visibility checks, retry-safe request IDs, and cleanup for post or account deletion.
+
 ## Phase 3 post reactions
 
 - Added Rust endpoints to read reaction totals, set or replace the caller’s reaction, and remove it. Summaries use current post access and block state. Post deletion clears stored reactions.

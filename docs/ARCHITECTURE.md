@@ -53,6 +53,8 @@ Text posts are stored in PostgreSQL and exposed through `/api/v1/posts`. A uniqu
 
 `post_reactions` has one row per post and reactor, with a fixed set of reaction kinds and foreign keys that cascade on physical deletion. The summary checks caller and reactor access in the same database statement. Reaction writes take a shared post lock. Deletion takes the conflicting update lock and clears reactions in a subsequent statement in a read-committed transaction so cleanup sees reactions that committed while deletion waited.
 
+`post_comments` uses a same-post composite parent reference and a per-author, per-post request key. A thread index supports chronological cursor pages. List reads use a repeatable-read snapshot across post authorization, ancestor checks, and the page query. Comment creates and edits share-lock the post against archive and deletion. Comment redaction preserves its descendants. The author foreign key anonymizes and redacts rows through a trigger when an account is physically deleted. Post deletion clears the full thread under the post lock.
+
 The following feed reads PostgreSQL directly for each page. Eligible authors are the viewer and accounts the viewer currently follows with approval. Direct post reads and the feed share the active author and block predicates. Feed cursors use the original creation timestamp and post ID, so authorizing a later page never depends on fetching the boundary post or trusting a cached graph.
 
 `profile_mutes` stores caller-scoped account pairs and cascades when either account is deleted. The Following query filters accepted edges through the mute table before fetching posts. A separate settings query rechecks discoverability for each page. Direct post reads retain the existing visibility rules.

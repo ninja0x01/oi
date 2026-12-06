@@ -1,3 +1,5 @@
+mod comment_routes;
+mod comments;
 pub mod database;
 pub mod email_delivery;
 pub mod email_outbox;
@@ -126,6 +128,7 @@ fn identity_router() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(resend_verification))
         .merge(relationship_routes::router())
         .merge(post_routes::router())
+        .merge(comment_routes::router())
         .split_for_parts();
     contract.info.title = "OI API".into();
     contract.info.description = Some(
@@ -957,7 +960,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
         assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
-        let bytes = to_bytes(response.into_body(), 64 * 1024).await.unwrap();
+        let bytes = to_bytes(response.into_body(), 128 * 1024).await.unwrap();
         let contract: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(
             contract,
@@ -965,13 +968,13 @@ mod tests {
         );
         assert!(contract["openapi"].as_str().unwrap().starts_with("3.1."));
         let paths = contract["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 25);
+        assert_eq!(paths.len(), 27);
         assert_eq!(
             paths
                 .values()
                 .map(|path| path.as_object().unwrap().len())
                 .sum::<usize>(),
-            35
+            39
         );
         assert_eq!(
             contract["components"]["securitySchemes"]["access_token"]["scheme"],
@@ -1004,6 +1007,10 @@ mod tests {
             ("/api/v1/posts/{post_id}/reactions", "get"),
             ("/api/v1/posts/{post_id}/reactions", "put"),
             ("/api/v1/posts/{post_id}/reactions", "delete"),
+            ("/api/v1/posts/{post_id}/comments", "get"),
+            ("/api/v1/posts/{post_id}/comments", "post"),
+            ("/api/v1/posts/{post_id}/comments/{comment_id}", "patch"),
+            ("/api/v1/posts/{post_id}/comments/{comment_id}", "delete"),
         ] {
             assert_eq!(
                 paths[path][method]["security"],

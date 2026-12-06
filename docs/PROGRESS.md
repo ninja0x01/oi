@@ -5,7 +5,7 @@ Updated 2026-12-06 (Asia/Calcutta).
 ## Current phase
 Current work is scoped to backend and systems at the project owner’s request.
 
-**Phase 3 — in progress.** Follow requests, account mutes, the text-post lifecycle, reaction summaries and writes, and the chronological Following API have PostgreSQL coverage. Reaction tests cover current post access, duplicate retries, and cleanup during concurrent post deletion. Comments, bookmarks, relationship abuse controls, and ranking remain open.
+**Phase 3 — in progress.** Follow requests, account mutes, the text-post lifecycle, reactions, comments and replies, and the chronological Following API have PostgreSQL coverage. Comment tests cover retries, ordered pages, ownership, hidden ancestors, depth limits, and deletion cleanup. Bookmarks, relationship abuse controls, and ranking remain open.
 
 **Phase 2 — in progress.** Phase 1 acceptance gates were satisfied on 2026-12-05. Phase 2 now includes identity and session services, web password reset, profile editing, signed-in web public-profile lookup, and web block settings. Recovery beyond password reset, MFA, profile media, mobile onboarding and privacy controls, age policy, and live provider verification remain open. Native-device verification is deferred at the project owner’s request.
 

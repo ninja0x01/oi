@@ -298,6 +298,261 @@ fn feed_bodies(page: &Value) -> Vec<&str> {
         .collect()
 }
 
+async fn comment_receipt(response: Response, status: StatusCode) -> String {
+    assert_eq!(response.status(), status);
+    post_payload(response).await["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+#[tokio::test]
+#[ignore = "requires a dedicated disposable PostgreSQL database; run explicitly with --ignored"]
+async fn comments_preserve_thread_privacy_and_retry_safety() {
+    let database_url = std::env::var("DATABASE_URL").expect("use a disposable PostgreSQL database");
+    let pool = database::connect_and_migrate(&database_url).await.unwrap();
+    let api = application(pool.clone());
+    let hash = identity::hash_password(TEST_PASSWORD).unwrap();
+    let owner = account(&pool, "comment.owner.qa", "private", &hash).await;
+    let reader = account(&pool, "comment.reader.qa", "public", &hash).await;
+    let peer = account(&pool, "comment.peer.qa", "public", &hash).await;
+    let ok = StatusCode::NO_CONTENT;
+    let missing = StatusCode::NOT_FOUND;
+    let post_id = comment_receipt(
+        send(&api, "POST", "/api/v1/posts", Some(&owner),
+            Some(json!({"client_request_id":"11111111-1111-4111-8111-000000000201","body":"A thread"}))).await,
+        StatusCode::CREATED,
+    ).await;
+    let post_path = format!("/api/v1/posts/{post_id}");
+    let route = format!("{post_path}/comments");
+    let root_key = "11111111-1111-4111-8111-000000000202";
+    let draft = json!({"client_request_id":root_key,"body":"  Original root  "});
+    request(&api, "GET", &route, None, StatusCode::UNAUTHORIZED).await;
+    request(&api, "GET", &route, Some(&reader), missing).await;
+    assert_eq!(
+        send(&api, "POST", &route, Some(&reader), Some(draft.clone()))
+            .await
+            .status(),
+        missing
+    );
+    for (token, username) in [(&reader, "comment.reader.qa"), (&peer, "comment.peer.qa")] {
+        request(
+            &api,
+            "PUT",
+            "/api/v1/me/follows/comment.owner.qa",
+            Some(token),
+            ok,
+        )
+        .await;
+        request(
+            &api,
+            "PUT",
+            &format!("/api/v1/me/follow-requests/{username}"),
+            Some(&owner),
+            ok,
+        )
+        .await;
+    }
+    let (first, retry) = tokio::join!(
+        send(&api, "POST", &route, Some(&reader), Some(draft.clone())),
+        send(&api, "POST", &route, Some(&reader), Some(draft.clone()))
+    );
+    let mut statuses = [first.status(), retry.status()];
+    statuses.sort();
+    assert_eq!(statuses, [StatusCode::OK, StatusCode::CREATED]);
+    let root = post_payload(first).await["id"].as_str().unwrap().to_owned();
+    assert_eq!(post_payload(retry).await["id"], root);
+    let changed_draft = json!({"client_request_id":root_key,"body":"Changed retry"});
+    assert_eq!(
+        comment_receipt(
+            send(&api, "POST", &route, Some(&reader), Some(changed_draft)).await,
+            StatusCode::OK
+        )
+        .await,
+        root
+    );
+    assert_eq!(
+        feed_page(&api, &route, &owner).await["comments"][0]["body"],
+        "Original root"
+    );
+    let other_root = comment_receipt(
+        send(&api, "POST", &route, Some(&peer), Some(draft.clone())).await,
+        StatusCode::CREATED,
+    )
+    .await;
+    assert_ne!(root, other_root);
+    sqlx::query(
+        "UPDATE post_comments SET created_at = TIMESTAMPTZ '2026-01-01' WHERE post_id = $1::uuid",
+    )
+    .bind(&post_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let page = feed_page(&api, &format!("{route}?limit=1"), &owner).await;
+    let cursor = page["next_cursor"].as_str().unwrap();
+    let second = feed_page(&api, &format!("{route}?limit=1&cursor={cursor}"), &owner).await;
+    let mut ids = [root.as_str(), other_root.as_str()];
+    ids.sort();
+    assert_eq!(page["comments"][0]["id"], ids[0]);
+    assert_eq!(second["comments"][0]["id"], ids[1]);
+    assert!(second["next_cursor"].is_null());
+    let edit_route = format!("{route}/{root}");
+    request(
+        &api,
+        "GET",
+        &format!("{route}?limit=51"),
+        Some(&owner),
+        StatusCode::BAD_REQUEST,
+    )
+    .await;
+    let other_post = comment_receipt(
+        send(&api, "POST", "/api/v1/posts", Some(&owner),
+            Some(json!({"client_request_id":"11111111-1111-4111-8111-000000000203","body":"Another thread"}))).await,
+        StatusCode::CREATED,
+    ).await;
+    assert_eq!(
+        send(
+            &api,
+            "POST",
+            &format!("/api/v1/posts/{other_post}/comments"),
+            Some(&owner),
+            Some(json!({"client_request_id":root_key,"parent_id":root,"body":"Wrong post"}))
+        )
+        .await
+        .status(),
+        missing
+    );
+    let edit = json!({"body":"Edited root"});
+    assert_eq!(
+        send(&api, "PATCH", &edit_route, Some(&owner), Some(edit.clone()))
+            .await
+            .status(),
+        missing
+    );
+    request(&api, "DELETE", &edit_route, Some(&peer), missing).await;
+    assert_eq!(
+        send(&api, "PATCH", &edit_route, Some(&reader), Some(edit))
+            .await
+            .status(),
+        ok
+    );
+
+    let mut parent = root.clone();
+    let mut nested = Vec::new();
+    for level in 1..=8 {
+        let payload = json!({
+            "client_request_id":format!("11111111-1111-4111-8111-{level:012}"),
+            "parent_id":parent, "body":format!("Reply {level}")
+        });
+        let response = send(&api, "POST", &route, Some(&peer), Some(payload)).await;
+        if level == 8 {
+            assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+            break;
+        }
+        let id = comment_receipt(response, StatusCode::CREATED).await;
+        let replies = feed_page(&api, &format!("{route}?parent_id={parent}"), &owner).await;
+        assert_eq!(replies["comments"][0]["depth"], level);
+        assert_eq!(replies["comments"][0]["id"], id);
+        parent = id.clone();
+        nested.push(id);
+    }
+    let first_reply = &nested[0];
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/blocks/comment.reader.qa",
+        Some(&peer),
+        ok,
+    )
+    .await;
+    request(
+        &api,
+        "GET",
+        &format!("{route}?parent_id={first_reply}"),
+        Some(&peer),
+        missing,
+    )
+    .await;
+    request(
+        &api,
+        "DELETE",
+        "/api/v1/me/blocks/comment.reader.qa",
+        Some(&peer),
+        ok,
+    )
+    .await;
+    request(
+        &api,
+        "DELETE",
+        "/api/v1/me/followers/comment.reader.qa",
+        Some(&owner),
+        ok,
+    )
+    .await;
+    request(
+        &api,
+        "GET",
+        &format!("{route}?parent_id={first_reply}"),
+        Some(&peer),
+        missing,
+    )
+    .await;
+    request(&api, "DELETE", &edit_route, Some(&reader), ok).await;
+    request(&api, "DELETE", &edit_route, Some(&reader), ok).await;
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/follows/comment.owner.qa",
+        Some(&reader),
+        ok,
+    )
+    .await;
+    request(
+        &api,
+        "PUT",
+        "/api/v1/me/follow-requests/comment.reader.qa",
+        Some(&owner),
+        ok,
+    )
+    .await;
+    assert_eq!(
+        send(&api, "POST", &route, Some(&reader), Some(draft))
+            .await
+            .status(),
+        StatusCode::CONFLICT
+    );
+    let roots = feed_page(&api, &route, &owner).await;
+    let roots = roots["comments"].as_array().unwrap();
+    let removed = roots.iter().find(|row| row["id"] == root).unwrap();
+    assert_eq!(removed["deleted"], true);
+    assert!(removed["body"].is_null() && removed["author_username"].is_null());
+    assert_eq!(
+        feed_page(&api, &format!("{route}?parent_id={root}"), &owner).await["comments"][0]["id"],
+        *first_reply
+    );
+
+    let archive = format!("{post_path}/archive");
+    request(&api, "PUT", &archive, Some(&owner), ok).await;
+    request(&api, "GET", &route, Some(&owner), missing).await;
+    request(&api, "DELETE", &archive, Some(&owner), ok).await;
+    sqlx::query("DELETE FROM app_users WHERE email_normalized = 'comment.peer.qa@example.test'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let replies = feed_page(&api, &format!("{route}?parent_id={root}"), &owner).await;
+    assert_eq!(replies["comments"][0]["id"], *first_reply);
+    assert!(replies["comments"][0]["body"].is_null());
+    request(&api, "DELETE", &post_path, Some(&owner), ok).await;
+    request(&api, "GET", &route, Some(&owner), missing).await;
+    let remaining: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM post_comments WHERE post_id = $1::uuid")
+            .bind(&post_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(remaining, 0);
+}
+
 #[tokio::test]
 #[ignore = "requires a dedicated disposable PostgreSQL database; run explicitly with --ignored"]
 async fn reactions_are_idempotent_and_follow_current_post_access() {

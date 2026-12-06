@@ -63,7 +63,11 @@ async fn following_feed(
     if !(1..=MAX_FEED_LIMIT).contains(&limit) {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let before = query.cursor.as_deref().map(parse_feed_cursor).transpose()?;
+    let before = query
+        .cursor
+        .as_deref()
+        .map(parse_timestamp_cursor)
+        .transpose()?;
     let mut rows = posts::following(&state.pool, &viewer, before, (limit + 1) as i64)
         .await
         .map_err(post_error)?;
@@ -80,7 +84,7 @@ async fn following_feed(
     }))
 }
 
-fn parse_feed_cursor(cursor: &str) -> Result<(i64, &str), StatusCode> {
+pub(super) fn parse_timestamp_cursor(cursor: &str) -> Result<(i64, &str), StatusCode> {
     let (time, id) = cursor.split_once('.').ok_or(StatusCode::BAD_REQUEST)?;
     // The supported range extends from Unix epoch through the end of year 9999.
     let time: i64 = time
@@ -352,7 +356,7 @@ fn valid_body(body: &str) -> Result<&str, StatusCode> {
     posts::valid_body(body).ok_or(StatusCode::BAD_REQUEST)
 }
 
-fn validate_id(id: &str) -> Result<(), StatusCode> {
+pub(super) fn validate_id(id: &str) -> Result<(), StatusCode> {
     if id.len() == 36
         && id.bytes().enumerate().all(|(index, byte)| {
             if matches!(index, 8 | 13 | 18 | 23) {
@@ -368,7 +372,7 @@ fn validate_id(id: &str) -> Result<(), StatusCode> {
     }
 }
 
-fn mutation_status(result: Result<bool, sqlx::Error>) -> Result<StatusCode, StatusCode> {
+pub(super) fn mutation_status(result: Result<bool, sqlx::Error>) -> Result<StatusCode, StatusCode> {
     if result.map_err(post_error)? {
         Ok(StatusCode::NO_CONTENT)
     } else {
@@ -376,7 +380,7 @@ fn mutation_status(result: Result<bool, sqlx::Error>) -> Result<StatusCode, Stat
     }
 }
 
-fn post_error(error: sqlx::Error) -> StatusCode {
+pub(super) fn post_error(error: sqlx::Error) -> StatusCode {
     let sqlstate = error.as_database_error().and_then(|error| error.code());
     tracing::warn!(?sqlstate, "post database operation failed");
     StatusCode::SERVICE_UNAVAILABLE
